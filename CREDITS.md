@@ -1,0 +1,47 @@
+# Credits
+
+Direct dependencies and adapted material. Update this file whenever a dependency is added. Exact versions are pinned in `backend/uv.lock` and `frontend/pnpm-lock.yaml`.
+
+## Backend
+
+| Package | License | Used for |
+|---|---|---|
+| FastAPI | MIT | HTTP API |
+| Uvicorn | BSD-3-Clause | Web server |
+| Pydantic, pydantic-settings | MIT | Typed models and configuration |
+| LiteLLM | MIT | Access to different LLM providers |
+| SQLAlchemy | MIT | Database access |
+| Alembic | MIT | Database migrations |
+| aiosqlite | MIT | SQLite driver |
+| asyncpg | Apache-2.0 | Postgres driver |
+| pytest | MIT | Tests |
+| pytest-asyncio | Apache-2.0 | Async tests |
+| HTTPX | BSD-3-Clause | API tests |
+| Ruff | MIT | Linting and formatting |
+| mypy | MIT | Type checking |
+
+## Frontend
+
+| Package | License | Used for |
+|---|---|---|
+| Next.js, eslint-config-next | MIT | Web framework and its lint rules |
+| React, React DOM | MIT | User interface |
+| Recharts | MIT | Charts |
+| Tailwind CSS, @tailwindcss/turbopack | MIT | Styling |
+| TypeScript | Apache-2.0 | Type checking |
+| ESLint | MIT | Linting |
+| @types/node, @types/react, @types/react-dom | MIT | Type definitions |
+
+## Tools and images
+
+- uv and pnpm for package management
+- Docker images: `python`, `node`, `postgres` and `ghcr.io/astral-sh/uv`
+
+## Adapted material
+
+- `frontend/` was generated with `create-next-app` (MIT), then edited.
+- `backend/app/db/migrations/` follows the structure of Alembic's async template (MIT).
+
+## AI assistance
+
+Built with help from Claude Code.
