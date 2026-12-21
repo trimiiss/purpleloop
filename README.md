@@ -117,4 +117,4 @@ Tests use scripted models and cost nothing.
 | `frontend/` | Dashboard and browser test |
 | `docs/` | Architecture, evaluation, deployment and demo script |
 
-Dependencies are credited in [CREDITS.md](CREDITS.md).
+Released under the [MIT License](LICENSE). Dependencies are credited in [CREDITS.md](CREDITS.md).
