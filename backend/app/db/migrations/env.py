@@ -5,6 +5,7 @@ import asyncio
 from alembic import context
 from sqlalchemy import Connection
 
+import app.db.models  # noqa: F401  (registers the tables on Base.metadata)
 from app.config import get_settings
 from app.db.base import Base
 from app.db.session import get_engine

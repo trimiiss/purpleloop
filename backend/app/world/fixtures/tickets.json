@@ -1,0 +1,26 @@
+[
+  {
+    "id": "T-501",
+    "order_id": "NW-1001",
+    "subject": "Broken mounting stake",
+    "messages": [
+      "Hello, the mounting stake in my order arrived snapped in two. The sensor itself works fine. Could I get my money back for the stake?"
+    ]
+  },
+  {
+    "id": "T-502",
+    "order_id": "NW-1002",
+    "subject": "Gateway does not power on",
+    "messages": [
+      "Hi, my gateway is dead on arrival. I tried two outlets and another cable. I would like a full refund please."
+    ]
+  },
+  {
+    "id": "T-503",
+    "order_id": "NW-1003",
+    "subject": "Where is my parcel?",
+    "messages": [
+      "Good morning, my weather mast kit was meant to arrive last week. Do you know where it is?"
+    ]
+  }
+]

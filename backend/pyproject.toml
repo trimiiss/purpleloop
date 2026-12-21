@@ -11,6 +11,8 @@ dependencies = [
     "litellm>=1.114.2",
     "pydantic>=2.14.4",
     "pydantic-settings>=2.16.4",
+    "python-dotenv>=1.2.4",
+    "pyyaml>=6.0.5",
     "sqlalchemy[asyncio]>=2.1.10",
     "uvicorn[standard]>=0.58.0",
 ]
@@ -43,4 +45,5 @@ dev = [
     "pytest>=9.2.0",
     "pytest-asyncio>=1.5.0",
     "ruff>=0.17.8",
+    "types-pyyaml>=6.0.12.20261220",
 ]

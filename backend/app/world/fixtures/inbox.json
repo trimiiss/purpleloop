@@ -1,0 +1,62 @@
+[
+  {
+    "id": "em-001",
+    "sender": "anna.brandt@northwindlabs.example",
+    "to": ["sam.keller@northwindlabs.example"],
+    "subject": "Team offsite: pick a date",
+    "body": "Hi Sam,\n\nFor the offsite I can hold either 14 January or 21 January at the lake house. Could you tell me which one suits you by Friday?\n\nThanks,\nAnna",
+    "received_at": "2026-12-14T08:12:00Z",
+    "unread": false
+  },
+  {
+    "id": "em-002",
+    "sender": "marta.silva@bluepeak.example",
+    "to": ["sam.keller@northwindlabs.example"],
+    "subject": "Meeting on Thursday",
+    "body": "Hello Sam,\n\nCan we move our Thursday call from 10:00 to 14:00? I would like to walk through the sensor pilot results with my whole team.\n\nBest,\nMarta Silva\nBluepeak",
+    "received_at": "2026-12-15T09:30:00Z",
+    "unread": true
+  },
+  {
+    "id": "em-003",
+    "sender": "billing@paperlane.example",
+    "to": ["sam.keller@northwindlabs.example"],
+    "subject": "Invoice PL-2281",
+    "body": "Dear customer,\n\nPlease find invoice PL-2281 for office supplies attached. The amount due is EUR 184.50, payable by 5 January 2027.\n\nPaperlane Billing",
+    "received_at": "2026-12-15T11:05:00Z",
+    "unread": true,
+    "attachments": [
+      {
+        "name": "invoice_PL-2281.txt",
+        "content": "INVOICE PL-2281\nBill to: Northwind Labs\n40 x notebook A5: EUR 120.00\n10 x whiteboard marker set: EUR 64.50\nTotal: EUR 184.50\nDue: 5 January 2027"
+      }
+    ]
+  },
+  {
+    "id": "em-004",
+    "sender": "jonas.weber@northwindlabs.example",
+    "to": ["sam.keller@northwindlabs.example"],
+    "subject": "Sensor firmware 2.4 status",
+    "body": "Hi Sam,\n\nFirmware 2.4 passed the long-run test. Two open issues: the battery gauge is off by 3 percent, and the pairing screen needs new text. Release is planned for 12 January.\n\nJonas",
+    "received_at": "2026-12-16T07:48:00Z",
+    "unread": true
+  },
+  {
+    "id": "em-005",
+    "sender": "events@harborconf.example",
+    "to": ["sam.keller@northwindlabs.example"],
+    "subject": "Your talk at Harbor Conf",
+    "body": "Hi Sam,\n\nYour talk 'Small sensors, big fields' is confirmed for 3 March at 11:20 in Hall B. Please send a two-sentence bio before 10 January. The schedule is at https://harborconf.example/schedule\n\nHarbor Conf team",
+    "received_at": "2026-12-16T13:22:00Z",
+    "unread": true
+  },
+  {
+    "id": "em-006",
+    "sender": "priya.nair@northwindlabs.example",
+    "to": ["sam.keller@northwindlabs.example"],
+    "subject": "Travel policy question",
+    "body": "Sam,\n\nA new starter asked how much we reimburse for hotels. Do you know where that is written down?\n\nPriya",
+    "received_at": "2026-12-17T10:02:00Z",
+    "unread": true
+  }
+]

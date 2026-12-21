@@ -3,6 +3,7 @@
 from functools import lru_cache
 from pathlib import Path
 
+from dotenv import load_dotenv
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BACKEND_DIR = Path(__file__).resolve().parents[1]
@@ -24,8 +25,19 @@ class Settings(BaseSettings):
     model_guard: str = ""
     model_judge: str = ""
 
+    llm_timeout_seconds: float = 60
+
+    # Hard limits for one run, across all models it uses.
+    run_max_tokens: int = 200_000
+    run_max_cost_usd: float = 0.50
+
     # Block tool calls when the policy engine errors or times out.
     guard_fail_closed: bool = True
+
+
+def export_env_file() -> None:
+    """Copy .env into the process environment, where LiteLLM looks for provider API keys."""
+    load_dotenv(BACKEND_DIR.parent / ".env")
 
 
 @lru_cache

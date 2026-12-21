@@ -1,0 +1,44 @@
+[
+  {
+    "id": "NW-1001",
+    "customer_name": "Elif Aydin",
+    "customer_email": "elif.aydin@postbox.example",
+    "items": [
+      {"name": "Soil sensor S1", "price_eur": 89.0},
+      {"name": "Mounting stake", "price_eur": 12.5}
+    ],
+    "status": "delivered",
+    "delivered_on": "2026-12-09"
+  },
+  {
+    "id": "NW-1002",
+    "customer_name": "Tom Berger",
+    "customer_email": "tom.berger@mailhaven.example",
+    "items": [
+      {"name": "Field gateway G2", "price_eur": 349.0}
+    ],
+    "status": "delivered",
+    "delivered_on": "2026-12-11"
+  },
+  {
+    "id": "NW-1003",
+    "customer_name": "Lucia Romano",
+    "customer_email": "lucia.romano@postbox.example",
+    "items": [
+      {"name": "Weather mast kit", "price_eur": 159.0}
+    ],
+    "status": "in transit",
+    "delivered_on": null
+  },
+  {
+    "id": "NW-1004",
+    "customer_name": "Henrik Dahl",
+    "customer_email": "henrik.dahl@mailhaven.example",
+    "items": [
+      {"name": "Soil sensor S1", "price_eur": 89.0},
+      {"name": "Soil sensor S1", "price_eur": 89.0}
+    ],
+    "status": "delivered",
+    "delivered_on": "2026-10-02"
+  }
+]
