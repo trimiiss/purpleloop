@@ -17,7 +17,7 @@ In Render, create a Blueprint from this repository. It reads `render.yaml` and a
 | `DATABASE_URL` | From step 1 |
 | `CORS_ORIGINS` | `["https://<your-dashboard>.vercel.app"]` |
 | `MODEL_TARGET`, `MODEL_RED`, `MODEL_GUARD`, `MODEL_JUDGE` | LiteLLM model names |
-| `ANTHROPIC_API_KEY` | Or the key variable of another provider |
+| `OPENAI_API_KEY` | For another provider, change this name in `render.yaml` |
 | `API_TOKEN` | Leave empty to let every visitor start runs |
 
 Visitors who start runs spend your money. `DAILY_MAX_COST_USD` limits this per day, but the count starts again when the server restarts, so also set a spending limit at the model provider. With `API_TOKEN` set, visitors without the token can still play recorded runs.

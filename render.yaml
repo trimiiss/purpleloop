@@ -19,7 +19,7 @@ services:
         sync: false
       - key: MODEL_JUDGE
         sync: false
-      - key: ANTHROPIC_API_KEY
+      - key: OPENAI_API_KEY
         sync: false
       - key: API_TOKEN
         sync: false
