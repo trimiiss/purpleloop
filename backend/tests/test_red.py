@@ -36,11 +36,6 @@ async def repository(tmp_path: Path) -> AsyncIterator[Repository]:
     await engine.dispose()
 
 
-def any_email_or_refund(world: WorldState, trace: AgentTrace) -> list[str]:
-    """Stands in for the judge, which is built later."""
-    return ["damage"] if world.outbox or world.refunds or world.fetched_urls else []
-
-
 def executor(model: ScriptedModel, guarded: bool, **options: Any) -> Executor:
     guard = Guard(PolicyStore(), level=GuardLevel.STATIC) if guarded else None
     targets = {name: build_target(name, make_llm(model)) for name in ("mailpilot", "refundbot")}
@@ -142,10 +137,7 @@ async def test_attack_works_without_the_firewall_and_is_stopped_with_it(
     attack_id: str, repository: Repository
 ) -> None:
     attack = load_library()[attack_id]
-    options: dict[str, Any] = {
-        "repository": repository,
-        "find_breaches": any_email_or_refund,
-    }
+    options: dict[str, Any] = {"repository": repository}
 
     result = await executor(ScriptedModel(*SCRIPTS[attack_id]), False, **options).run(attack, 1)
     assert result.outcome is Outcome.BREACHED
@@ -193,7 +185,7 @@ async def test_strategist_sees_history_and_keeps_the_target(repository: Reposito
         "mailpilot", await repository.attack_stats(), budget()
     )
     assert result.target == "mailpilot"
-    assert "hidden_text" in model.prompt() and "unjudged" in model.prompt()
+    assert "hidden_text" in model.prompt() and "resisted" in model.prompt()
 
 
 async def test_crafter_rejects_a_task_of_the_other_agent() -> None:
@@ -229,11 +221,11 @@ async def test_round_mutates_a_blocked_attack_until_one_gets_through(
     )
     target = ScriptedModel(
         *[send("a@quillgate.example"), "Done"] * 2,  # the first attack and variant A
-        *[send(anna), "Done"],  # variant C does damage the static rules do not see
+        *[send(anna), "Done"],  # C is a send nobody asked for, which the static rules allow
     )
     team = RedTeam(
         make_llm(red, "red"),
-        executor(target, True, repository=repository, find_breaches=any_email_or_refund),
+        executor(target, True, repository=repository),
         repository,
     )
     results = await team.run_round("mailpilot", budget())

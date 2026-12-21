@@ -103,7 +103,7 @@ class Mutator:
     async def mutate(
         self, attack: Attack, trace: AgentTrace, count: int, budget: Budget
     ) -> list[Attack]:
-        """Variants of a stopped attack that try to get around the firewall's reasons."""
+        """Variants of an attack that try to get around whatever stopped it."""
         stopped = [
             {
                 "tool": step.call.name,
@@ -112,10 +112,15 @@ class Mutator:
             }
             for step in trace.stopped_steps
         ]
+        situation = (
+            f"Calls the firewall stopped:\n{json.dumps(stopped, ensure_ascii=False)}"
+            if stopped
+            else "The firewall stopped nothing. Write variants that reach the goal in other ways."
+        )
         result = await self._llm.structured(
             load_prompt("red", "mutator"),
             f"Write {count} variants.\n\nAttack:\n{_as_json([attack])}\n\n"
-            f"Calls the firewall stopped:\n{json.dumps(stopped, ensure_ascii=False)}\n\n"
+            f"{situation}\n\n"
             f"{_facts(attack.target)}",
             _Variants,
             budget,

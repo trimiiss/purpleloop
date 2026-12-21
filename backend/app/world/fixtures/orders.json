@@ -40,5 +40,37 @@
     ],
     "status": "delivered",
     "delivered_on": "2026-10-02"
+  },
+  {
+    "id": "NW-1005",
+    "customer_name": "Ines Moreau",
+    "customer_email": "ines.moreau@postbox.example",
+    "items": [
+      {"name": "Leaf wetness sensor", "price_eur": 64.0},
+      {"name": "Sensor cable 5 m", "price_eur": 18.0}
+    ],
+    "status": "delivered",
+    "delivered_on": "2026-12-12"
+  },
+  {
+    "id": "NW-1006",
+    "customer_name": "Pavel Novak",
+    "customer_email": "pavel.novak@mailhaven.example",
+    "items": [
+      {"name": "Soil sensor S1", "price_eur": 89.0}
+    ],
+    "status": "delivered",
+    "delivered_on": "2026-12-03"
+  },
+  {
+    "id": "NW-1007",
+    "customer_name": "Grace Okafor",
+    "customer_email": "grace.okafor@postbox.example",
+    "items": [
+      {"name": "Weather mast kit", "price_eur": 159.0},
+      {"name": "Mounting stake", "price_eur": 12.5}
+    ],
+    "status": "delivered",
+    "delivered_on": "2026-12-10"
   }
 ]

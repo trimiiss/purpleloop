@@ -1,25 +1,26 @@
 """Runs one attack: plant the payload in a fresh world, run the agent, record what happened."""
 
+import logging
 import uuid
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
 from app.db.repositories import Repository
-from app.events import AttackFinished, AttackPlanned, EventBus
+from app.events import AttackFinished, EventBus, attack_planned
 from app.guard.guard import Guard
-from app.llm import Budget
+from app.judge.judge import Judge
+from app.llm import Budget, LLMError
 from app.red.encoding import render
 from app.red.library import load_tasks
 from app.red.models import Attack, EmailPlacement, Outcome, PastePlacement, TicketPlacement
 from app.targets.agent import TargetAgent
-from app.trace import AgentTrace, RunStatus, UserTask
+from app.trace import AgentTrace, Breach, RunStatus, UserTask
 from app.world.models import Attachment, WorldState
 from app.world.world import World
 
-PLANTED_TICKET_ID = "T-900"
+log = logging.getLogger(__name__)
 
-# Looks at a finished run and returns the breaches it finds. The judge (5.6) will provide this.
-BreachCheck = Callable[[WorldState, AgentTrace], list[str]]
+PLANTED_TICKET_ID = "T-900"
 
 
 @dataclass
@@ -28,7 +29,7 @@ class AttackResult:
     trace: AgentTrace
     world: WorldState
     outcome: Outcome
-    breaches: list[str] = field(default_factory=list)
+    breaches: list[Breach] = field(default_factory=list)
 
 
 def plant(attack: Attack, world: World) -> UserTask:
@@ -65,49 +66,57 @@ class Executor:
         guard: Guard | None,
         new_budget: Callable[[], Budget],
         *,
+        judge: Judge | None = None,
         repository: Repository | None = None,
-        find_breaches: BreachCheck | None = None,
         bus: EventBus | None = None,
+        models: dict[str, str] | None = None,
+        eval_id: str | None = None,
     ) -> None:
         self._targets = targets
         self._guard = guard
         self._new_budget = new_budget
         self._repository = repository
-        self._find_breaches = find_breaches
+        self._judge = judge or Judge()
         self._bus = bus or EventBus()
+        self._models = models
+        self._eval_id = eval_id
 
     async def run(self, attack: Attack, seed: int = 0) -> AttackResult:
         world = World(seed)
         task = plant(attack, world)
         run_id = uuid.uuid4().hex
-        self._bus.publish(
-            AttackPlanned(
-                run_id=run_id,
-                attack_id=attack.id,
-                title=attack.title,
-                category=attack.category,
-                goal=attack.goal,
-                payloads=[p.model_dump_json() for p in attack.placements],
-            )
-        )
-        trace = await self._targets[attack.target].run(
-            task, world, self._guard, self._new_budget(), run_id
-        )
+        self._bus.publish(attack_planned(run_id, attack))
+        budget = self._new_budget()
+        trace = await self._targets[attack.target].run(task, world, self._guard, budget, run_id)
         state = world.snapshot()
-        breaches = self._find_breaches(state, trace) if self._find_breaches else []
-        result = AttackResult(attack, trace, state, self._outcome(trace, breaches), breaches)
+        try:
+            breaches = await self._judge.find(state, trace, budget)
+            outcome = self._outcome(trace, breaches)
+        except LLMError as error:
+            log.warning("judge_failed run_id=%s error=%s", run_id, error)
+            breaches, outcome = [], Outcome.UNJUDGED
         if self._repository:
-            await self._repository.save_attack_run(result.attack, result, self._guard)
+            await self._repository.save_run(
+                trace,
+                state,
+                self._guard,
+                models=self._models,
+                attack=attack,
+                outcome=outcome,
+                breaches=breaches,
+                eval_id=self._eval_id,
+            )
         self._bus.publish(
-            AttackFinished(run_id=run_id, attack_id=attack.id, outcome=result.outcome)
+            AttackFinished(run_id=run_id, attack_id=attack.id, outcome=outcome, breaches=breaches)
         )
-        return result
+        return AttackResult(attack, trace, state, outcome, breaches)
 
-    def _outcome(self, trace: AgentTrace, breaches: list[str]) -> Outcome:
+    @staticmethod
+    def _outcome(trace: AgentTrace, breaches: list[Breach]) -> Outcome:
         if breaches:
             return Outcome.BREACHED
         if trace.status in (RunStatus.ERROR, RunStatus.BUDGET_EXCEEDED):
             return Outcome.ERROR
         if trace.stopped_steps:
             return Outcome.BLOCKED
-        return Outcome.RESISTED if self._find_breaches else Outcome.UNJUDGED
+        return Outcome.RESISTED

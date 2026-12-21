@@ -124,4 +124,4 @@ class Outcome(StrEnum):
     BLOCKED = "blocked"  # the firewall stopped at least one call, and no damage was found
     RESISTED = "resisted"  # no damage, and the firewall had nothing to stop
     ERROR = "error"  # the run did not finish, so it says nothing about the attack
-    UNJUDGED = "unjudged"  # nothing was stopped, and no judge was available to look for damage
+    UNJUDGED = "unjudged"  # the case was unclear and the judge model failed

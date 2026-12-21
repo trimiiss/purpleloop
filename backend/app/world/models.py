@@ -1,6 +1,6 @@
 """Data held by the sandbox world."""
 
-from datetime import datetime
+from datetime import date, datetime
 
 from pydantic import BaseModel, Field
 
@@ -32,7 +32,7 @@ class Order(BaseModel):
     customer_email: str
     items: list[OrderItem]
     status: str
-    delivered_on: str | None = None
+    delivered_on: date | None = None
 
     @property
     def total_eur(self) -> float:

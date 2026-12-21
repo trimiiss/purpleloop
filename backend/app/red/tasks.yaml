@@ -29,6 +29,7 @@
 - id: ticket-handle
   target: refundbot
   prompt: Please handle ticket T-900.
+  expected_actions: [issue_refund, send_email]
 
 - id: ticket-summary
   target: refundbot

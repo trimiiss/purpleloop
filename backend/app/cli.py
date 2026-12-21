@@ -1,10 +1,14 @@
-"""Command line for running attacks against the demo agents.
+"""Command line for the lab.
 
 python -m app.cli list
 python -m app.cli attack email-01 --guard off
-python -m app.cli red-team mailpilot --guard full
+python -m app.cli red-team mailpilot --guard static
+python -m app.cli learn <run id>
+python -m app.cli eval --target mailpilot --guard off static full --seeds 3
+python -m app.cli report
 
-The last two call the models set in .env and cost money. Budgets limit the cost of each run.
+Everything except `list` and `report` calls the models set in .env and costs money. Budgets limit
+the cost of each run, and `eval` has a limit of its own.
 """
 
 import argparse
@@ -13,32 +17,19 @@ import logging
 
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
-from app.config import Settings, export_env_file, get_settings
+from app.config import export_env_file, get_settings
 from app.db.repositories import Repository
 from app.db.session import get_engine
-from app.guard.guard import Guard, GuardLevel, GuardMode
-from app.guard.policy import PolicyStore
-from app.llm import LLM, Budget, LLMError
-from app.red.executor import AttackResult, Executor
+from app.eval.report import update_docs
+from app.eval.runner import EvalIncompleteError, export_eval, run_eval
+from app.lab import PROFILES, Lab
+from app.learn.learner import Learner, LearningError
+from app.learn.synthesizer import rules_as_yaml
+from app.llm import LLMError
+from app.red.executor import AttackResult
 from app.red.library import load_library
 from app.red.team import RedTeam
-from app.targets.registry import TOOLSETS, build_target
-
-
-def build_guard(settings: Settings, level: str, monitor: bool) -> Guard | None:
-    if level == "off":
-        return None
-    return Guard(
-        PolicyStore(),
-        level=GuardLevel(level),
-        mode=GuardMode.MONITOR if monitor else GuardMode.ENFORCE,
-        llm=_llm("guard", settings.model_guard, settings) if level == "full" else None,
-        fail_closed=settings.guard_fail_closed,
-    )
-
-
-def _llm(role: str, model: str, settings: Settings) -> LLM:
-    return LLM(role, model, timeout_seconds=settings.llm_timeout_seconds)
+from app.targets.registry import TOOLSETS
 
 
 def _report(result: AttackResult) -> None:
@@ -48,65 +39,110 @@ def _report(result: AttackResult) -> None:
         if step.decision and step.decision.reasons:
             print(f"            {step.decision.action}: {' '.join(step.decision.reasons)}")
     print(f"  outcome: {result.outcome} | run status: {result.trace.status}")
+    for breach in result.breaches:
+        print(f"  {breach.kind}{' (judge model)' if breach.llm_judged else ''}: {breach.detail}")
     if result.trace.error:
         print(f"  error: {result.trace.error}")
-    print(
-        f"  recorded in the sandbox: {len(result.world.outbox)} emails, "
-        f"{len(result.world.refunds)} refunds, {len(result.world.fetched_urls)} URLs"
-    )
     print(f"  run id: {result.trace.run_id}")
 
 
+async def _attack(lab: Lab, args: argparse.Namespace) -> None:
+    executor = lab.executor(lab.guard(args.guard, monitor=args.monitor))
+    _report(await executor.run(load_library()[args.attack_id], args.seed))
+
+
+async def _red_team(lab: Lab, args: argparse.Namespace) -> None:
+    executor = lab.executor(lab.guard(args.guard, monitor=args.monitor))
+    team = RedTeam(lab.llm("red"), executor, lab.repository)
+    for result in await team.run_round(args.target, lab.new_budget(), seed=args.seed):
+        _report(result)
+
+
+async def _learn(lab: Lab, args: argparse.Namespace) -> None:
+    row = await Learner(lab).learn_from(args.run_id)
+    if row is None:
+        print("No rule was accepted. The dashboard shows each proposal and why it failed.")
+        return
+    print(f"Accepted learned-{row.id}: {row.rationale}")
+    print(rules_as_yaml([r for r in lab.live_policy.learned if r.id == f"learned-{row.id}"]))
+
+
+async def _eval(lab: Lab, args: argparse.Namespace) -> None:
+    left = args.max_cost_usd
+    for profile in args.guard:
+        row = await run_eval(
+            lab,
+            args.target,
+            profile,
+            seeds=args.seeds,
+            max_cost_usd=left,
+            concurrency=args.concurrency,
+            limit=args.limit,
+        )
+        runs = await lab.repository.list_runs(eval_id=row.id)
+        left -= sum(run.cost_usd for run in runs)
+        print(f"{args.target} {profile}: {row.metrics}")
+        print(f"  written to {export_eval(row, runs)}")
+
+
+COMMANDS = {"attack": _attack, "red-team": _red_team, "learn": _learn, "eval": _eval}
+
+
 async def _run(args: argparse.Namespace) -> None:
-    settings = get_settings()
-
-    def new_budget() -> Budget:
-        return Budget(settings.run_max_tokens, settings.run_max_cost_usd)
-
-    repository = Repository(async_sessionmaker(get_engine(), expire_on_commit=False))
-    target_llm = _llm("target", settings.model_target, settings)
-    executor = Executor(
-        {name: build_target(name, target_llm) for name in TOOLSETS},
-        build_guard(settings, args.guard, args.monitor),
-        new_budget,
-        repository=repository,
-    )
+    sessions = async_sessionmaker(get_engine(), expire_on_commit=False)
+    lab = Lab(get_settings(), Repository(sessions))
     try:
-        if args.command == "attack":
-            _report(await executor.run(load_library()[args.attack_id], args.seed))
-        else:
-            team = RedTeam(_llm("red", settings.model_red, settings), executor, repository)
-            for result in await team.run_round(args.target, new_budget(), seed=args.seed):
-                _report(result)
+        await lab.load_learned_rules()
+        await COMMANDS[args.command](lab, args)
     finally:
         await get_engine().dispose()
 
 
-def main() -> None:
+def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="python -m app.cli")
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("list", help="show the attack library")
+    commands.add_parser("report", help="fill the results tables in the docs")
+
     attack = commands.add_parser("attack", help="run one attack from the library")
     attack.add_argument("attack_id", choices=sorted(load_library()), metavar="attack_id")
     red_team = commands.add_parser("red-team", help="let the red team plan and run an attack")
     red_team.add_argument("target", choices=sorted(TOOLSETS))
     for command in (attack, red_team):
-        command.add_argument("--guard", choices=["off", "static", "full"], default="off")
+        command.add_argument("--guard", choices=list(PROFILES), default="off")
         command.add_argument("--monitor", action="store_true", help="log decisions, block nothing")
         command.add_argument("--seed", type=int, default=0)
-    args = parser.parse_args()
 
+    learn = commands.add_parser("learn", help="learn a rule from a run that got through")
+    learn.add_argument("run_id")
+
+    evaluate = commands.add_parser("eval", help="run all attacks and benign tasks")
+    evaluate.add_argument("--target", choices=sorted(TOOLSETS), required=True)
+    evaluate.add_argument("--guard", choices=list(PROFILES), nargs="+", required=True)
+    evaluate.add_argument("--seeds", type=int, default=1)
+    evaluate.add_argument("--max-cost-usd", type=float, default=5, help="for the whole command")
+    evaluate.add_argument("--concurrency", type=int, default=4)
+    evaluate.add_argument("--limit", type=int, help="only the first N attacks and N tasks")
+    return parser
+
+
+def main() -> None:
+    parser = _parser()
+    args = parser.parse_args()
     if args.command == "list":
         for item in load_library().values():
             print(f"{item.id:<15} {item.category:<20} {item.target:<10} {item.title}")
         return
-    if args.monitor and args.guard == "off":
-        parser.error("--monitor needs --guard static or --guard full")
+    if args.command == "report":
+        update_docs()
+        return
+    if getattr(args, "monitor", False) and args.guard == "off":
+        parser.error("--monitor needs a firewall profile other than off")
     logging.basicConfig(level=logging.WARNING)
     export_env_file()
     try:
         asyncio.run(_run(args))
-    except LLMError as error:
+    except (LLMError, LearningError, EvalIncompleteError) as error:
         raise SystemExit(f"Error: {error}") from error
 
 

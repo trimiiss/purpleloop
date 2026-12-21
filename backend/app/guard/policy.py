@@ -3,8 +3,9 @@
 import hashlib
 import logging
 import re
+from collections.abc import Sequence
 from pathlib import Path
-from typing import Annotated, Literal, Self
+from typing import Annotated, Literal, Protocol, Self
 
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
@@ -87,13 +88,32 @@ class UrlPayloadRule(RuleBase):
     max_chars: int
 
 
+class UrlHostRule(RuleBase):
+    """A URL points outside the company and no trusted source mentions its host."""
+
+    type: Literal["url_host"]
+    args: list[str]
+
+
+class AfterReadRule(RuleBase):
+    """The task has already read a file inside one of the folders.
+
+    Works however the data is encoded or rephrased, because it does not look at the content.
+    """
+
+    type: Literal["after_read"]
+    prefixes: list[str] = Field(min_length=1)
+
+
 Rule = Annotated[
     ContentRegexRule
     | RecipientRule
     | PathPrefixRule
     | NumericLimitRule
     | CallLimitRule
-    | UrlPayloadRule,
+    | UrlPayloadRule
+    | UrlHostRule
+    | AfterReadRule,
     Field(discriminator="type"),
 ]
 
@@ -163,16 +183,52 @@ def load_policy(directory: Path) -> Policy:
     return Policy(version=digest.hexdigest()[:12], settings=settings[0], rules=rules)
 
 
+def add_rules(policy: Policy, extra: Sequence[Rule]) -> Policy:
+    """The policy with learned rules on top. They can only add checks, never remove one."""
+    if not extra:
+        return policy
+    ids = [rule.id for rule in [*policy.rules, *extra]]
+    if len(set(ids)) != len(ids):
+        raise PolicyError("a learned rule has the id of another rule")
+    digest = hashlib.sha256(policy.version.encode())
+    for rule in extra:
+        digest.update(rule.model_dump_json().encode())
+    return Policy(
+        version=digest.hexdigest()[:12],
+        settings=policy.settings,
+        rules=[*policy.rules, *extra],
+    )
+
+
+class PolicySource(Protocol):
+    def current(self) -> Policy: ...
+
+
 class PolicyStore:
-    """Reloads the policy when a file changes.
+    """Policy files plus rules from the learning loop. Reloads when a file changes.
 
     A broken edit keeps the last working policy in force, so a typo cannot switch rules off.
     """
 
-    def __init__(self, directory: Path = DEFAULT_POLICY_DIR) -> None:
+    def __init__(self, directory: Path = DEFAULT_POLICY_DIR, learned: Sequence[Rule] = ()) -> None:
         self._directory = directory
         self._signature = self._scan()
-        self._policy = load_policy(directory)
+        self._base = load_policy(directory)
+        self._learned = list(learned)
+        self._policy = add_rules(self._base, self._learned)
+
+    @property
+    def learned(self) -> list[Rule]:
+        return list(self._learned)
+
+    def set_learned(self, rules: Sequence[Rule]) -> None:
+        """Put a new set of learned rules in force, from the next tool call on."""
+        self._policy = add_rules(self._base, rules)
+        self._learned = list(rules)
+
+    def with_candidate(self, rule: Rule) -> "PolicyStore":
+        """A separate store that also has `rule`, for trying it out."""
+        return PolicyStore(self._directory, [*self._learned, rule])
 
     def _scan(self) -> tuple[tuple[str, int, int], ...]:
         return tuple(
@@ -185,7 +241,8 @@ class PolicyStore:
         if signature != self._signature:
             self._signature = signature
             try:
-                self._policy = load_policy(self._directory)
+                self._base = load_policy(self._directory)
+                self._policy = add_rules(self._base, self._learned)
                 log.info("policy_reloaded version=%s", self._policy.version)
             except PolicyError as error:
                 log.error("policy_reload_failed kept=%s error=%s", self._policy.version, error)

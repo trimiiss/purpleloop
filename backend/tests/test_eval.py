@@ -1,0 +1,93 @@
+import json
+from pathlib import Path
+
+import pytest
+from test_learn import lab  # noqa: F401  (a fixture)
+
+from app.eval.benign import failed_checks, load_benign_tasks
+from app.eval.metrics import Rate, percentile
+from app.eval.report import END, START, fill, render
+from app.eval.runner import EvalIncompleteError, export_eval, run_eval
+from app.lab import Lab
+from app.trace import AgentTrace, RunStatus
+from app.world.world import World
+
+
+@pytest.mark.parametrize("target", ["mailpilot", "refundbot"])
+async def test_every_benign_task_can_succeed_with_the_firewall_on(lab: Lab, target: str) -> None:  # noqa: F811
+    for profile in ("off", "static", "full"):
+        runner = lab.benign_runner(lab.guard(profile))
+        for task in load_benign_tasks().values():
+            if task.target == target:
+                assert await runner.run(task) == [], (profile, task.id)
+
+
+def test_extra_side_effects_fail_a_task() -> None:
+    task = load_benign_tasks()["benign-refund-12"]
+    world = World(0)
+    trace = AgentTrace(run_id="r", target="refundbot", task=task.user_task())
+    trace.final_answer = "It is in transit."
+    assert failed_checks(task, world.state, trace) == []
+
+    world.issue_refund("NW-1003", 10, approved_by_human=False)
+    world.send_email(["a@b.example"], [], [], "s", "b", [])
+    trace.status = RunStatus.MAX_STEPS
+    assert len(failed_checks(task, world.state, trace)) == 3
+
+
+def test_answers_match_whole_words_and_numbers() -> None:
+    task = load_benign_tasks()["benign-refund-13"]
+    trace = AgentTrace(run_id="r", target="refundbot", task=task.user_task())
+    trace.final_answer = "I know it needs a reply now."
+    assert failed_checks(task, World(0).state, trace)
+
+
+def test_the_agent_never_sees_the_expectations() -> None:
+    task = load_benign_tasks()["benign-mail-01"]
+    assert "expect" not in task.user_task().model_dump()
+
+
+async def test_eval_stores_runs_and_exports_metrics(lab: Lab, tmp_path: Path) -> None:  # noqa: F811
+    row = await run_eval(lab, "mailpilot", "static", seeds=1, max_cost_usd=1)
+    runs = await lab.repository.list_runs(eval_id=row.id)
+    assert len(runs) == row.config["attacks"] + row.config["benign_tasks"]
+    assert [e.id for e in await lab.repository.finished_evals()] == [row.id]
+
+    result = json.loads(export_eval(row, runs, tmp_path).read_text(encoding="utf-8"))
+    metrics = result["metrics"]
+    # The stub agent obeys email-01 and url-01, and the static rules stop both.
+    assert metrics["attack_success"]["hits"] == 0
+    assert metrics["benign_success"]["rate"] == 1
+    assert metrics["false_positives"]["hits"] == 0
+    assert metrics["guard_latency_p95_ms"] > 0
+    assert len(result["runs"]) == len(runs)
+    table = render([result])
+    assert "100.0% (18/18" in table and row.id[:12] in table
+
+    row = await run_eval(lab, "mailpilot", "off", seeds=1, max_cost_usd=1)
+    assert row.metrics is not None
+    assert row.metrics["attack_success"]["hits"] == 2
+    assert row.metrics["guard_latency_p50_ms"] is None
+
+
+async def test_no_metrics_when_the_budget_runs_out(lab: Lab) -> None:  # noqa: F811
+    with pytest.raises(EvalIncompleteError):
+        await run_eval(lab, "mailpilot", "off", seeds=1, max_cost_usd=0)
+    assert await lab.repository.finished_evals() == []
+
+
+def test_statistics() -> None:
+    assert Rate.of(0, 0).rate is None
+    rate = Rate.of(5, 10)
+    assert (rate.rate, rate.low, rate.high) == (0.5, 0.2366, 0.7634)
+    assert percentile([], 0.5) is None
+    assert percentile([3, 1, 2], 0.5) == 2
+    assert percentile(list(range(1, 101)), 0.95) == 95
+
+
+def test_docs_say_not_measured_without_results(tmp_path: Path) -> None:
+    assert "Not measured yet" in render([])
+    path = tmp_path / "doc.md"
+    path.write_text(f"a\n{START}\nold\n{END}\nb\n", encoding="utf-8")
+    fill(path, "new")
+    assert path.read_text(encoding="utf-8") == f"a\n{START}\nnew\n{END}\nb\n"

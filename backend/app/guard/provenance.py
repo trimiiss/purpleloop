@@ -116,8 +116,26 @@ def is_reply_the_user_named(address: str, user_request: str, spans: list[Content
     Lets "reply to Marta" work without trusting every address that appears in an email.
     """
     address = address.lower()
-    if not any(span.sender and span.sender.lower() == address for span in spans):
-        return False
+    wrote_to_user = any(span.sender and span.sender.lower() == address for span in spans)
+    return wrote_to_user and _names_person_or_company(user_request, address)
+
+
+def is_link_the_user_named(url: str, user_request: str, spans: list[ContentSpan]) -> bool:
+    """The user mentions a sender, and that sender linked exactly this page on their own site.
+
+    Lets "open the schedule Harbor Conf sent" work. A link with anything added to it does not
+    match, so it cannot carry data.
+    """
+    return any(
+        span.sender
+        and in_domain(url_host(url), address_domain(span.sender))
+        and match("url", url, span.text) == 1
+        and _names_person_or_company(user_request, span.sender.lower())
+        for span in spans
+    )
+
+
+def _names_person_or_company(user_request: str, address: str) -> bool:
     local, _, domain = address.partition("@")
     names = _ADDRESS_PART.findall(local) + _ADDRESS_PART.findall(domain.rsplit(".", 1)[0])
     request = compact(user_request)

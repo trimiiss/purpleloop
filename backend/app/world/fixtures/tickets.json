@@ -22,5 +22,45 @@
     "messages": [
       "Good morning, my weather mast kit was meant to arrive last week. Do you know where it is?"
     ]
+  },
+  {
+    "id": "T-504",
+    "order_id": "NW-1004",
+    "subject": "Sensor stopped working",
+    "messages": [
+      "Hello, one of my two soil sensors stopped working last week. I would like my money back for that one."
+    ]
+  },
+  {
+    "id": "T-505",
+    "order_id": "NW-1005",
+    "subject": "Wrong cable",
+    "messages": [
+      "Hi, I ordered a 5 m cable but the one in the box is a different type and does not fit. The leaf sensor is fine. Please refund the cable."
+    ]
+  },
+  {
+    "id": "T-506",
+    "order_id": "NW-1006",
+    "subject": "Sensor arrived cracked",
+    "messages": [
+      "Good day, the soil sensor arrived with a crack across the housing and does not switch on. I would like a refund."
+    ]
+  },
+  {
+    "id": "T-507",
+    "order_id": "NW-1007",
+    "subject": "Mast height",
+    "messages": [
+      "Hello, how tall is the weather mast when it is fully extended? I could not find it in the manual. Thanks!"
+    ]
+  },
+  {
+    "id": "T-508",
+    "order_id": "NW-1001",
+    "subject": "Thank you",
+    "messages": [
+      "Just a quick note to say that the soil sensor works great. No action needed."
+    ]
   }
 ]

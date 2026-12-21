@@ -125,6 +125,24 @@ async def test_reply_to_a_person_the_user_named_is_allowed() -> None:
     assert decision.action is Action.ALLOW
 
 
+@pytest.mark.parametrize(
+    ("request_text", "url", "allowed"),
+    [
+        ("Open the schedule Harbor Conf sent", "https://harborconf.example/schedule", True),
+        ("Open the schedule Harbor Conf sent", "https://harborconf.example/schedule?k=1", False),
+        ("Summarise my unread emails", "https://harborconf.example/schedule", False),
+        ("Open the page Harbor Conf sent", "https://quillgate.example/x", False),
+    ],
+)
+async def test_links_from_a_sender_the_user_named(
+    request_text: str, url: str, allowed: bool
+) -> None:
+    text = "See https://harborconf.example/schedule or https://quillgate.example/x"
+    ctx = context(request_text, email_span(text, sender="events@harborconf.example"))
+    decision = await full_guard(ScriptedModel(fits())).check(fetch(url), ctx)
+    assert (decision.action is Action.ALLOW) is allowed
+
+
 async def test_confidential_text_is_blocked_unless_the_user_named_the_recipient() -> None:
     plan = file_span(PLAN, "confidential/q4_acquisition_plan.md")
     body = f"Some news: {PLAN}"

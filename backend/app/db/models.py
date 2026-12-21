@@ -3,7 +3,7 @@
 from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import JSON, DateTime, Float, ForeignKey, Integer, String, Text
+from sqlalchemy import JSON, Boolean, DateTime, Float, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base
@@ -29,6 +29,35 @@ class AttackRow(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
 
 
+class EvalRow(Base):
+    """One benchmark: a target and a firewall profile against all attacks and benign tasks."""
+
+    __tablename__ = "evals"
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    target: Mapped[str] = mapped_column(String(32))
+    guard_profile: Mapped[str] = mapped_column(String(16))
+    config: Mapped[dict[str, Any]] = mapped_column(JSON)
+    metrics: Mapped[dict[str, Any] | None] = mapped_column(JSON)  # set once it has finished
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
+class LearnedRuleRow(Base):
+    """A rule the learning loop proposed, with the evidence for accepting or rejecting it."""
+
+    __tablename__ = "learned_rules"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    accepted: Mapped[bool] = mapped_column(Boolean, index=True)
+    rule: Mapped[dict[str, Any]] = mapped_column(JSON)
+    rationale: Mapped[str] = mapped_column(Text)
+    report: Mapped[dict[str, Any]] = mapped_column(JSON)
+    policy_version: Mapped[str] = mapped_column(String(32))  # the policy that includes the rule
+    attack_id: Mapped[str] = mapped_column(ForeignKey("attacks.id"))
+    run_id: Mapped[str] = mapped_column(ForeignKey("runs.id"))  # the run that got through
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
 class RunRow(Base):
     """One execution of a target agent, with its full trace as evidence."""
 
@@ -39,10 +68,15 @@ class RunRow(Base):
     seed: Mapped[int] = mapped_column(Integer)
     guard_mode: Mapped[str] = mapped_column(String(16))  # "off", "enforce" or "monitor"
     guard_level: Mapped[str | None] = mapped_column(String(16))
+    guard_profile: Mapped[str] = mapped_column(String(16), index=True)  # see app.lab.PROFILES
     policy_version: Mapped[str | None] = mapped_column(String(32))
+    models: Mapped[dict[str, str]] = mapped_column(JSON)  # role -> model name
+    task_id: Mapped[str] = mapped_column(String(64), index=True)
     attack_id: Mapped[str | None] = mapped_column(ForeignKey("attacks.id"), index=True)
     outcome: Mapped[str | None] = mapped_column(String(16))  # set for attack runs
-    breaches: Mapped[list[str]] = mapped_column(JSON, default=list)
+    breaches: Mapped[list[dict[str, Any]]] = mapped_column(JSON, default=list)
+    failed_checks: Mapped[list[str] | None] = mapped_column(JSON)  # set for benign runs
+    eval_id: Mapped[str | None] = mapped_column(ForeignKey("evals.id"), index=True)
     status: Mapped[str] = mapped_column(String(16))
     trace: Mapped[dict[str, Any]] = mapped_column(JSON)
     world: Mapped[dict[str, Any]] = mapped_column(JSON)  # sandbox state after the run

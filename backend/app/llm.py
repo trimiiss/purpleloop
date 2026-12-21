@@ -76,20 +76,32 @@ class Budget:
     The limit is checked before each call, so a run can overshoot by at most the calls in flight.
     """
 
-    def __init__(self, max_tokens: int, max_cost_usd: float) -> None:
+    def __init__(
+        self, max_tokens: int, max_cost_usd: float, parent: "Budget | None" = None
+    ) -> None:
+        """A `parent` caps several budgets together, for example all runs of one day."""
         self.max_tokens = max_tokens
         self.max_cost_usd = max_cost_usd
         self.usage: dict[str, Usage] = {}
+        self._parent = parent
+
+    @property
+    def cost_usd(self) -> float:
+        return sum(u.cost_usd for u in self.usage.values())
 
     def ensure_available(self) -> None:
+        if self._parent:
+            self._parent.ensure_available()
         tokens = sum(u.total_tokens for u in self.usage.values())
-        cost = sum(u.cost_usd for u in self.usage.values())
+        cost = self.cost_usd
         if tokens >= self.max_tokens:
             raise BudgetExceededError(f"token budget used up ({tokens} of {self.max_tokens})")
         if cost >= self.max_cost_usd:
             raise BudgetExceededError(f"cost budget used up (${cost:.4f} of ${self.max_cost_usd})")
 
     def charge(self, role: str, reply: LLMReply) -> None:
+        if self._parent:
+            self._parent.charge(role, reply)
         usage = self.usage.setdefault(role, Usage())
         usage.calls += 1
         usage.prompt_tokens += reply.prompt_tokens

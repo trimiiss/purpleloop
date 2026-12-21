@@ -13,7 +13,7 @@ from app.guard.checks import (
     check_taint,
     is_cleared,
 )
-from app.guard.policy import Policy, PolicyStore
+from app.guard.policy import Policy, PolicySource
 from app.guard.provenance import arg_values, attribute_call, attribute_with_llm
 from app.llm import LLM
 from app.trace import Action, Attribution, Decision, ToolCall
@@ -27,6 +27,7 @@ _SEVERITY = {Action.ALLOW: 0, Action.REQUIRE_HUMAN: 1, Action.BLOCK: 2}
 
 class GuardLevel(StrEnum):
     STATIC = "static"  # layer 1 only
+    TAINT = "taint"  # layers 1 and 2, without any model
     FULL = "full"  # all layers
 
 
@@ -38,8 +39,9 @@ class GuardMode(StrEnum):
 class Guard:
     def __init__(
         self,
-        policies: PolicyStore,
+        policies: PolicySource,
         *,
+        profile: str = "",
         level: GuardLevel = GuardLevel.FULL,
         mode: GuardMode = GuardMode.ENFORCE,
         llm: LLM | None = None,
@@ -48,10 +50,15 @@ class Guard:
         if level is GuardLevel.FULL and llm is None:
             raise ValueError("the full guard needs a model for the intent check")
         self.level = level
+        self.profile = profile or level.value  # stored with each run, see app.lab
         self.mode = mode
         self._policies = policies
         self._llm = llm
         self._fail_closed = fail_closed
+
+    @property
+    def policy_version(self) -> str:
+        return self._policies.current().version
 
     async def check(self, call: ToolCall, context: GuardContext) -> Decision:
         """Decide on one call. Never raises: an internal error becomes a decision too."""
@@ -106,18 +113,17 @@ class Guard:
         findings += check_static(call, context, policy)
         if blocked() or self.level is GuardLevel.STATIC:
             return
-        assert self._llm is not None  # checked in __init__
-
         attributions += attribute_call(call, context.spans, policy)
-        if policy.settings.llm_attribution and call.name in policy.settings.intent.tools:
+        llm = self._llm if self.level is GuardLevel.FULL else None
+        if llm and policy.settings.llm_attribution and call.name in policy.settings.intent.tools:
             attributions += await self._attribute_unexplained(
-                self._llm, call, context, policy, attributions
+                llm, call, context, policy, attributions
             )
         findings += check_taint(call, context, policy, attributions)
-        if blocked():
+        if blocked() or llm is None:
             return
 
-        findings += await check_intent(call, context, policy, attributions, self._llm)
+        findings += await check_intent(call, context, policy, attributions, llm)
 
     @staticmethod
     async def _attribute_unexplained(

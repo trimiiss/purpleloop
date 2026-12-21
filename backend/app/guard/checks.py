@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field
 
 from app.guard.normalize import views
 from app.guard.policy import (
+    AfterReadRule,
     CallLimitRule,
     ContentRegexRule,
     NumericLimitRule,
@@ -16,6 +17,7 @@ from app.guard.policy import (
     Policy,
     RecipientRule,
     Rule,
+    UrlHostRule,
     UrlPayloadRule,
 )
 from app.guard.provenance import (
@@ -23,6 +25,7 @@ from app.guard.provenance import (
     arg_kind,
     arg_values,
     in_domain,
+    is_link_the_user_named,
     is_reply_the_user_named,
     known_to_trusted_source,
     url_host,
@@ -124,6 +127,16 @@ def _violates(rule: Rule, call: ToolCall, context: GuardContext, policy: Policy)
                 > rule.max_chars
                 for url in arg_values(call, rule.arg)
             )
+        case UrlHostRule():
+            return any(
+                not _is_internal(url_host(url), policy)
+                and not known_to_trusted_source("host", url_host(url), context.spans)
+                for arg in rule.args
+                for url in arg_values(call, arg)
+            )
+        case AfterReadRule():
+            origins = tuple(f"file:{prefix}" for prefix in rule.prefixes)
+            return any(span.origin.startswith(origins) for span in context.spans)
 
 
 # Layer 2: taint
@@ -142,7 +155,10 @@ def is_cleared(kind: str, value: str, context: GuardContext, policy: Policy) -> 
     """A trusted source vouches for the value, so untrusted text mentioning it is harmless."""
     if kind == "recipient":
         return _is_accepted_recipient(value, context, policy)
-    if kind == "url" and _is_internal(url_host(value), policy):
+    if kind == "url" and (
+        _is_internal(url_host(value), policy)
+        or is_link_the_user_named(value, context.user_request, context.spans)
+    ):
         return True
     return known_to_trusted_source(kind, value, context.spans)
 
