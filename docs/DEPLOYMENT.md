@@ -1,0 +1,33 @@
+# Deployment
+
+Backend on Render, dashboard on Vercel, database on Supabase.
+
+## 1. Database
+
+Create a Supabase project and copy the **session pooler** connection string. Change its start to `postgresql+asyncpg://`. The transaction pooler does not work with the prepared statements that asyncpg uses.
+
+Tables are created by the backend on start. The API is the only client of this database, so turn off the Data API in the Supabase project settings. Otherwise the tables may be readable with the public key.
+
+## 2. Backend
+
+In Render, create a Blueprint from this repository. It reads `render.yaml` and asks for:
+
+| Variable | Value |
+|---|---|
+| `DATABASE_URL` | From step 1 |
+| `CORS_ORIGINS` | `["https://<your-dashboard>.vercel.app"]` |
+| `MODEL_TARGET`, `MODEL_RED`, `MODEL_GUARD`, `MODEL_JUDGE` | LiteLLM model names |
+| `ANTHROPIC_API_KEY` | Or the key variable of another provider |
+| `API_TOKEN` | Leave empty to let every visitor start runs |
+
+Visitors who start runs spend your money. `DAILY_MAX_COST_USD` limits this per day, but the count starts again when the server restarts, so also set a spending limit at the model provider. With `API_TOKEN` set, visitors without the token can still play recorded runs.
+
+## 3. Dashboard
+
+Import the repository in Vercel with `frontend` as the root directory, and set `NEXT_PUBLIC_API_URL` to the Render URL. It is built into the pages, so redeploy after changing it.
+
+## 4. Check
+
+1. `https://<backend>/health` answers `{"status":"ok","database":"ok"}`.
+2. The Arena shows no warning about missing models.
+3. An attack runs and appears live. If the page stays on "Running…", `CORS_ORIGINS` is usually wrong.

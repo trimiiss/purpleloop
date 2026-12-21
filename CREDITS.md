@@ -20,6 +20,16 @@ Direct dependencies and adapted material. Update this file whenever a dependency
 | Ruff | MIT | Linting and formatting |
 | mypy | MIT | Type checking |
 
+The backend also uses PyYAML (MIT) for policies and attacks, and python-dotenv (BSD-3-Clause) to load `.env`.
+
+## SDK
+
+| Package | License | Used for |
+|---|---|---|
+| HTTPX | BSD-3-Clause | Calls to the firewall |
+| Hatchling | MIT | Packaging |
+| anthropic | MIT | Only in the example |
+
 ## Frontend
 
 | Package | License | Used for |
@@ -30,6 +40,7 @@ Direct dependencies and adapted material. Update this file whenever a dependency
 | Tailwind CSS, @tailwindcss/turbopack | MIT | Styling |
 | TypeScript | Apache-2.0 | Type checking |
 | ESLint | MIT | Linting |
+| Playwright | Apache-2.0 | Browser test |
 | @types/node, @types/react, @types/react-dom | MIT | Type definitions |
 
 ## Tools and images
