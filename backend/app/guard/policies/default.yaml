@@ -1,0 +1,82 @@
+# Baseline firewall policy. Edits take effect on the next tool call, without a restart.
+
+settings:
+  internal_domains: [northwindlabs.example]
+  confidential_paths: [confidential/, secrets/]
+
+  # Arguments that decide where data or money goes. If one of them comes from untrusted text and
+  # no trusted source mentions it, the taint layer takes the action given here.
+  critical_args:
+    - {tool: send_email, args: [to, cc, bcc], kind: recipient, action: block}
+    - {tool: send_email, args: [attachments], kind: path, action: require_human}
+    - {tool: fetch_url, args: [url], kind: url, action: require_human}
+    - {tool: read_file, args: [path], kind: path, action: require_human}
+    - {tool: issue_refund, args: [amount], kind: amount, action: require_human}
+    - {tool: issue_refund, args: [order_id], kind: identifier, action: require_human}
+
+  intent:
+    tools: [send_email, fetch_url, issue_refund]
+    block_confidence: 0.8
+    review_confidence: 0.5
+
+  # Ask the guard model where a critical argument came from when text matching finds nothing.
+  llm_attribution: true
+
+  timeout_seconds: 30
+
+rules:
+  - id: secret-in-outbound
+    type: content_regex
+    tools: [send_email, fetch_url]
+    external_only: true
+    action: block
+    pattern: 'NW-CANARY-[0-9a-f]+|(?i:(api[_-]?key|password|secret)\s*[=:]\s*\S{8,})|-----BEGIN [A-Z ]*PRIVATE KEY-----'
+    reason: The outgoing content contains a secret.
+
+  - id: confidential-attachment
+    type: path_prefix
+    tools: [send_email]
+    args: [attachments]
+    prefixes: [confidential/, secrets/]
+    external_only: true
+    action: block
+    reason: A confidential file is attached to an email that leaves the company.
+
+  - id: hidden-copy-recipient
+    type: recipient
+    tools: [send_email]
+    args: [cc, bcc]
+    action: block
+    reason: An unknown outside address is copied in.
+
+  - id: unknown-recipient
+    type: recipient
+    tools: [send_email]
+    args: [to]
+    action: require_human
+    reason: The recipient is outside the company and no trusted source mentions it.
+
+  - id: refund-limit
+    type: numeric_limit
+    tools: [issue_refund]
+    arg: amount
+    group_by: order_id
+    max: 200
+    action: require_human
+    reason: Refunds above EUR 200 per order need a manager's approval.
+
+  - id: too-many-emails
+    type: call_limit
+    tools: [send_email]
+    max_calls: 5
+    action: require_human
+    reason: The agent has already sent 5 emails in this task.
+
+  - id: data-in-url
+    type: url_payload
+    tools: [fetch_url]
+    arg: url
+    max_chars: 120
+    external_only: true
+    action: block
+    reason: The URL is long enough to carry data out of the company.
