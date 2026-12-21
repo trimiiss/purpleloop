@@ -7,6 +7,7 @@ Uses a throwaway database. All results come from stub models and must never be p
 
 import asyncio
 import os
+import sys
 import tempfile
 from pathlib import Path
 
@@ -17,6 +18,8 @@ os.environ["DATABASE_URL"] = f"sqlite+aiosqlite:///{database.as_posix()}"
 for role in ("TARGET", "RED", "GUARD", "JUDGE"):
     os.environ[f"MODEL_{role}"] = "stub/obedient"
 os.environ["API_TOKEN"] = ""
+
+sys.path.insert(0, str(Path(__file__).parents[1]))  # makes `app` importable from this script
 
 from stub_models import StubModels  # noqa: E402
 

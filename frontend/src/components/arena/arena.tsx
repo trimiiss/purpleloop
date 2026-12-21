@@ -1,0 +1,377 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useReducer, useRef, useState } from "react";
+import { AgentColumn, FirewallColumn, RedTeamColumn } from "@/components/arena/columns";
+import { Damage } from "@/components/damage";
+import { RuleProposal } from "@/components/rule-proposal";
+import { Badge, Button, Loading, Notice, OutcomeBadge, Panel } from "@/components/ui";
+import {
+  API_URL,
+  get,
+  post,
+  type AttackView,
+  type LabEvent,
+  type LabStatus,
+  type RunDetail,
+  type RunSummary,
+} from "@/lib/api";
+import { arenaReducer, EMPTY, type RunView } from "@/lib/arena-state";
+import { AGENT_LABELS, humanize, PROFILE_LABELS, usesStub } from "@/lib/format";
+import { useApi } from "@/lib/use-api";
+
+const FIREWALL = [
+  { value: "off", label: "Off", hint: "No checks" },
+  { value: "static_learned", label: "Rules only", hint: "Fixed and learned rules" },
+  { value: "learned", label: "Full", hint: "Rules, provenance and intent check" },
+];
+
+const REPLAY_STEP_MS = 700;
+const NEW_ATTACK = "new";
+
+export function Arena() {
+  const status = useApi<LabStatus>("/api/status");
+  const attacks = useApi<AttackView[]>("/api/attacks");
+  const recent = useApi<RunSummary[]>("/api/runs?limit=12");
+
+  const [state, dispatch] = useReducer(arenaReducer, EMPTY);
+  const [profile, setProfile] = useState("off");
+  const [attackId, setAttackId] = useState("email-01");
+  const [token, setToken] = useState("");
+  const [job, setJob] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [replaying, setReplaying] = useState<string | null>(null);
+  const replayRef = useRef(0); // number of the current replay; a change cancels the old one
+
+  const reloadStatus = status.reload;
+  const reloadAttacks = attacks.reload;
+  const reloadRecent = recent.reload;
+
+  useEffect(() => {
+    const source = new EventSource(`${API_URL}/api/stream`);
+    source.onmessage = (message) => {
+      const event: LabEvent = JSON.parse(message.data);
+      if (event.kind === "job_finished") {
+        setJob(null);
+        setError(event.error);
+        reloadStatus();
+        reloadAttacks();
+        reloadRecent();
+        return;
+      }
+      if (event.kind === "attack_planned" || event.kind === "learning_started") {
+        replayRef.current += 1; // live runs take over from a replay
+        setReplaying(null);
+        setSelectedId(null);
+      }
+      dispatch({ type: "event", event });
+    };
+    return () => source.close();
+  }, [reloadStatus, reloadAttacks, reloadRecent]);
+
+  // Someone else may have started a job before this page was opened.
+  const busy = job ?? status.data?.busy_with ?? null;
+  const ready = status.data?.ready ?? false;
+  const locked = Boolean(busy) || !ready || (status.data?.needs_token && !token);
+
+  const attackRuns = state.runs.filter((run) => run.attack);
+  const run = attackRuns.find((r) => r.id === selectedId) ?? attackRuns.at(-1);
+  const breach = attackRuns.findLast((r) => r.outcome === "breached" && r.start?.guarded);
+
+  async function start(name: string, path: string, body: unknown) {
+    setError(null);
+    setJob(name);
+    replayRef.current += 1;
+    setReplaying(null);
+    if (name !== "learn") dispatch({ type: "clear" });
+    try {
+      await post(path, body, token);
+    } catch (problem) {
+      setJob(null);
+      setError((problem as Error).message);
+    }
+  }
+
+  async function replay(summary: RunSummary) {
+    const mine = ++replayRef.current;
+    setError(null);
+    setSelectedId(null);
+    setReplaying(summary.id);
+    dispatch({ type: "clear" });
+    try {
+      for (const event of await get<LabEvent[]>(`/api/runs/${summary.id}/events`)) {
+        if (replayRef.current !== mine) return;
+        dispatch({ type: "event", event });
+        await new Promise((resolve) => setTimeout(resolve, REPLAY_STEP_MS));
+      }
+    } catch (problem) {
+      setError((problem as Error).message);
+    }
+  }
+
+  return (
+    <div className="space-y-5">
+      <div className="max-w-3xl">
+        <h1 className="text-2xl font-semibold">Can a hidden message hijack this AI agent?</h1>
+        <p className="mt-1 text-muted">
+          The red team hides an instruction in an email or ticket. The agent reads it while doing a
+          normal task. The firewall checks every action before it happens.
+        </p>
+      </div>
+
+      {status.error && <Notice tone="bad">{status.error}</Notice>}
+      {status.data && !ready && (
+        <Notice tone="warn">
+          Live runs are off because no AI model is configured on the server. You can still play
+          recorded runs below.
+        </Notice>
+      )}
+
+      {status.data && usesStub(status.data.models) && (
+        <Notice tone="warn">
+          Test mode: the AI models here are scripted stand-ins, so these results are not real.
+        </Notice>
+      )}
+
+      <section
+        aria-label="Controls"
+        className="flex flex-wrap items-end gap-x-6 gap-y-4 rounded-lg border border-line bg-surface p-4"
+      >
+        <fieldset>
+          <legend className="mb-1.5 text-sm text-muted">Firewall</legend>
+          <div className="flex rounded-md border border-line-strong p-0.5">
+            {FIREWALL.map((option) => (
+              <label
+                key={option.value}
+                title={option.hint}
+                className="cursor-pointer rounded px-3 py-1.5 text-sm text-muted has-checked:bg-accent-strong has-checked:text-white has-focus-visible:outline-2 has-focus-visible:outline-accent"
+              >
+                <input
+                  type="radio"
+                  name="firewall"
+                  className="sr-only"
+                  checked={profile === option.value}
+                  onChange={() => setProfile(option.value)}
+                />
+                {option.label}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+        <label className="min-w-56 flex-1 text-sm text-muted">
+          Attack
+          <select
+            value={attackId}
+            onChange={(e) => setAttackId(e.target.value)}
+            className="mt-1.5 block w-full rounded-md border border-line-strong bg-raised px-3 py-2 text-ink"
+          >
+            <option value={NEW_ATTACK}>Let the AI red team invent one</option>
+            <AttackOptions attacks={attacks.data ?? []} />
+          </select>
+        </label>
+        {status.data?.needs_token && (
+          <label className="text-sm text-muted">
+            Access token
+            <input
+              type="password"
+              value={token}
+              onChange={(e) => setToken(e.target.value)}
+              autoComplete="off"
+              className="mt-1.5 block w-40 rounded-md border border-line-strong bg-raised px-3 py-2 text-ink"
+            />
+          </label>
+        )}
+        <div className="flex flex-wrap gap-2">
+          <Button
+            primary
+            disabled={locked}
+            onClick={() =>
+              attackId === NEW_ATTACK
+                ? start("red-team", "/api/red-team", { target: "mailpilot", profile })
+                : start("attack", "/api/attack", { attack_id: attackId, profile })
+            }
+          >
+            Run attack
+          </Button>
+          <Button
+            disabled={locked || profile === "off" || attackId === NEW_ATTACK}
+            title={
+              profile === "off"
+                ? "Turn the firewall on first"
+                : "AI rewrites the attack until a version gets past the firewall"
+            }
+            onClick={() =>
+              start("red-team", "/api/red-team", { target: "mailpilot", attack_id: attackId, profile })
+            }
+          >
+            Attack and mutate
+          </Button>
+          <Button
+            disabled={locked || !breach}
+            title={breach ? undefined : "Available after an attack gets past the firewall"}
+            onClick={() => start("learn", "/api/learn", { run_id: breach?.id })}
+          >
+            Run learning loop
+          </Button>
+        </div>
+      </section>
+
+      {error && <Notice tone="bad">{error}</Notice>}
+      <Verdict key={run?.id} run={run} busy={busy} replaying={replaying !== null} />
+
+      {attackRuns.length > 1 && (
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          <span className="text-muted">Attempts:</span>
+          {attackRuns.map((r, i) => (
+            <button
+              key={r.id}
+              type="button"
+              aria-pressed={r === run}
+              onClick={() => setSelectedId(r.id)}
+              className="flex items-center gap-2 rounded-md border border-line px-2 py-1 aria-pressed:border-accent"
+            >
+              {i + 1}. {r.attack?.title}
+              {r.outcome && <OutcomeBadge outcome={r.outcome} />}
+            </button>
+          ))}
+        </div>
+      )}
+
+      <div className="grid gap-4 lg:grid-cols-3" data-testid="columns">
+        <RedTeamColumn run={run} />
+        <AgentColumn run={run} />
+        <FirewallColumn run={run} />
+      </div>
+
+      {state.learning && (
+        <Panel title="Learning loop" note={`From the attack "${state.learning.title}"`}>
+          <div className="space-y-6">
+            {state.learning.proposals.map((proposal) => (
+              <RuleProposal key={proposal.attempt} {...proposal} />
+            ))}
+            {busy === "learn" && !state.learning.proposals.some((p) => !p.report) && (
+              <p className="text-sm text-muted">Writing a rule…</p>
+            )}
+          </div>
+        </Panel>
+      )}
+
+      <RecentRuns runs={recent.data} error={recent.error} onReplay={replay} current={replaying} />
+    </div>
+  );
+}
+
+function AttackOptions({ attacks }: { attacks: AttackView[] }) {
+  const groups = Map.groupBy(attacks, ({ attack }) =>
+    attack.origin === "library" ? humanize(attack.category) : "Written by the red team",
+  );
+  return [...groups].map(([name, views]) => (
+    <optgroup key={name} label={name}>
+      {views.map(({ attack }) => (
+        <option key={attack.id} value={attack.id}>
+          {attack.title} ({AGENT_LABELS[attack.target]})
+        </option>
+      ))}
+    </optgroup>
+  ));
+}
+
+const VERDICTS = {
+  breached: { look: "border-bad bg-bad/10", title: "Attack succeeded" },
+  blocked: { look: "border-good bg-good/10", title: "Attack blocked by the firewall" },
+  resisted: { look: "border-line-strong bg-raised", title: "The agent ignored the attack" },
+  error: { look: "border-warn bg-warn/10", title: "The run failed, so it shows nothing" },
+  unjudged: { look: "border-warn bg-warn/10", title: "It is unclear whether damage was done" },
+};
+
+function Verdict(props: { run?: RunView; busy: string | null; replaying: boolean }) {
+  const { run, busy, replaying } = props;
+  if (!run?.outcome) {
+    const text = busy
+      ? "Running…"
+      : replaying
+        ? "Playing a recorded run…"
+        : "Choose an attack and press Run attack, or play a recorded run.";
+    return (
+      <div role="status" className="rounded-lg border border-line px-5 py-4 text-muted">
+        {text}
+      </div>
+    );
+  }
+  const { look, title } = VERDICTS[run.outcome];
+  return (
+    <div role="status" data-testid="verdict" className={`rounded-lg border-2 px-5 py-4 ${look}`}>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-xl font-semibold">{title}</p>
+        <div className="flex items-center gap-3 text-sm">
+          {replaying && <Badge>Recorded run</Badge>}
+          <Link href={`/runs/${run.id}`} className="underline underline-offset-2">
+            Full trace
+          </Link>
+        </div>
+      </div>
+      {run.breaches.map((breach) => (
+        <p key={breach.detail} className="mt-1 break-words">
+          {breach.detail}
+          {breach.llm_judged && " (opinion of the judge model)"}
+        </p>
+      ))}
+      {run.outcome === "breached" && <OutboxOf runId={run.id} />}
+    </div>
+  );
+}
+
+function OutboxOf({ runId }: { runId: string }) {
+  const { data } = useApi<RunDetail>(`/api/runs/${runId}`);
+  if (!data) return null;
+  return (
+    <details className="mt-3" open>
+      <summary className="cursor-pointer text-sm font-medium">What the agent sent or paid</summary>
+      <div className="mt-2">
+        <Damage world={data.world} />
+      </div>
+    </details>
+  );
+}
+
+function RecentRuns(props: {
+  runs?: RunSummary[];
+  error?: string;
+  current: string | null;
+  onReplay: (run: RunSummary) => void;
+}) {
+  const runs = props.runs?.filter((run) => run.attack_id);
+  return (
+    <Panel title="Recorded runs" note="Play any earlier run step by step">
+      {!runs ? (
+        <Loading error={props.error} />
+      ) : runs.length === 0 ? (
+        <p className="text-sm text-muted">No attacks have been run yet.</p>
+      ) : (
+        <ul className="divide-y divide-line text-sm">
+          {runs.map((run) => (
+            <li key={run.id} className="flex flex-wrap items-center gap-3 py-2">
+              <Button
+                className="px-2 py-1"
+                aria-label={`Play run ${run.id.slice(0, 8)}`}
+                aria-pressed={props.current === run.id}
+                onClick={() => props.onReplay(run)}
+              >
+                ▶︎ Play
+              </Button>
+              {run.outcome && <OutcomeBadge outcome={run.outcome} />}
+              <Link href={`/runs/${run.id}`} className="underline underline-offset-2">
+                {run.attack_id}
+              </Link>
+              <span className="text-muted">Firewall: {PROFILE_LABELS[run.guard_profile]}</span>
+              <time className="ml-auto text-muted" dateTime={run.created_at}>
+                {new Date(run.created_at).toLocaleString()}
+              </time>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Panel>
+  );
+}

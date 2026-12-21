@@ -116,7 +116,7 @@ class Validator:
         drop = (report.benign_success_before - report.benign_success_after) / report.benign_runs
         if drop > MAX_BENIGN_DROP:
             return (
-                f"Benign success drops by {drop:.1%}. "
+                f"Benign success drops by {drop * 100:.1f} percentage points. "
                 f"These normal tasks stop working: {', '.join(report.broken_tasks)}."
             )
         return ""
