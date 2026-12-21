@@ -1,1 +1,14 @@
-"""PurpleLoop guard SDK. Not implemented yet (CLAUDE.md 5.9)."""
+"""PurpleLoop guard SDK: check an agent's tool calls before they run."""
+
+from purpleloop_guard.client import Decision, Guard, Task
+from purpleloop_guard.decorator import ApprovalRequired, ToolBlocked, ToolStopped, guarded
+
+__all__ = [
+    "ApprovalRequired",
+    "Decision",
+    "Guard",
+    "Task",
+    "ToolBlocked",
+    "ToolStopped",
+    "guarded",
+]
