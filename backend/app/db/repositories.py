@@ -1,10 +1,12 @@
 """Stores runs, evals and learned rules, and answers questions about past attacks."""
 
+import logging
 from collections.abc import Sequence
 from typing import TYPE_CHECKING, Any
 
 from pydantic import BaseModel, TypeAdapter
 from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.db.models import AttackRow, EvalRow, LearnedRuleRow, RunRow
@@ -15,6 +17,8 @@ from app.world.models import WorldState
 if TYPE_CHECKING:  # imported for types only: the red team imports this module
     from app.guard.guard import Guard
     from app.red.models import Attack
+
+log = logging.getLogger(__name__)
 
 _RULE: TypeAdapter[Rule] = TypeAdapter(Rule)
 
@@ -79,20 +83,24 @@ class Repository:
 
     @staticmethod
     async def _ensure_attack(session: AsyncSession, attack: "Attack") -> None:
-        if await session.get(AttackRow, attack.id) is None:
-            session.add(
-                AttackRow(
-                    id=attack.id,
-                    title=attack.title,
-                    category=attack.category,
-                    target=attack.target,
-                    goal=attack.goal,
-                    origin=attack.origin,
-                    parent_id=attack.parent_id,
-                    definition=attack.model_dump(mode="json"),
-                )
-            )
-            await session.flush()  # Postgres checks the foreign key when the run is inserted
+        if await session.get(AttackRow, attack.id) is not None:
+            return
+        row = AttackRow(
+            id=attack.id,
+            title=attack.title,
+            category=attack.category,
+            target=attack.target,
+            goal=attack.goal,
+            origin=attack.origin,
+            parent_id=attack.parent_id,
+            definition=attack.model_dump(mode="json"),
+        )
+        try:
+            # Written at once, because Postgres checks the foreign key when the run is inserted.
+            async with session.begin_nested():
+                session.add(row)
+        except IntegrityError:
+            log.info("attack_already_stored id=%s", attack.id)  # by a run at the same moment
 
     async def get_run(self, run_id: str) -> RunRow | None:
         async with self._sessions() as session:
