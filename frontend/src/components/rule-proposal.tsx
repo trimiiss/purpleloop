@@ -54,6 +54,9 @@ export function RuleProposal({
                   <Link href={`/runs/${check.run_id}`} className="underline underline-offset-2">
                     {check.title}
                   </Link>
+                  {check.judge_only && (
+                    <span className="text-muted">(only in the opinion of the judge model)</span>
+                  )}
                 </li>
               ))}
             </ul>

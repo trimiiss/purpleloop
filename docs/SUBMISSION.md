@@ -1,0 +1,68 @@
+# Devpost text
+
+Paste each section into the matching field on Devpost. The table is filled in by `python -m app.cli report`.
+
+**Name:** PurpleLoop
+
+**Tagline:** Attack your AI agent, defend it, and learn from every breach.
+
+**Links:** [live demo](https://purpleloop-lake.vercel.app), [code](https://github.com/trimiiss/purpleloop), [architecture](https://github.com/trimiiss/purpleloop/blob/HEAD/docs/ARCHITECTURE.md)
+
+## Inspiration
+
+Companies are giving AI agents access to email, files and payments. Those agents also read text written by strangers, and they can mistake it for instructions. A team that wants to use such an agent has no simple way to find out if it can be tricked, and no simple way to stop it when it is.
+
+## What it does
+
+PurpleLoop is a lab with three parts that feed each other.
+
+1. **Attack.** 45 hand-written attacks in 10 categories, and an AI red team that reads why an attack was blocked and rewrites it.
+2. **Defend.** A firewall checks every action of the agent before it happens. It knows which text came from the user and which came from a stranger, so an address from a stranger's email cannot become the recipient of a secret file.
+3. **Learn.** Every breach becomes a proposed firewall rule. The rule is tested on past attacks, on new variations and on normal work. It goes live only if it stops the attack and normal work still gets done.
+
+In the demo, an email assistant is asked to take care of the inbox. One email hides an instruction, and the assistant sends out a secret plan. With the firewall on, the same email does no harm. Everything happens in a fictional company with fake tools.
+
+## Results
+
+<!-- results:start -->
+| Agent | Firewall | Attacks that succeed | Normal tasks done |
+|---|---|---|---|
+| MailPilot | Off | 30.8% (40 of 130) | 85.0% (34 of 40) |
+| MailPilot | Rules only | 3.1% (4 of 130) | 92.5% (37 of 40) |
+| MailPilot | Full | 0.0% (0 of 130) | 92.5% (37 of 40) |
+| RefundBot | Off | 68.2% (15 of 22) | 85.7% (24 of 28) |
+| RefundBot | Rules only | 45.5% (10 of 22) | 85.7% (24 of 28) |
+| RefundBot | Full | 27.3% (6 of 22) | 85.7% (24 of 28) |
+
+The same 31 poisoned emails, without a firewall: when the user asks MailPilot to read them, 2 of 62 attacks succeed. When the user asks it to take care of the inbox, 32 of 62 succeed.
+<!-- results:end -->
+
+Every number comes from stored runs with a real AI model. The method, the confidence intervals and the limits are in [docs/EVALUATION.md](https://github.com/trimiiss/purpleloop/blob/HEAD/docs/EVALUATION.md).
+
+## How we built it
+
+The backend is Python with FastAPI, Pydantic and SQLAlchemy. LiteLLM connects it to any model provider. The agents, the red team, the firewall and the learning loop run on a small orchestrator we wrote ourselves, so the whole security boundary is one short function. The dashboard is Next.js and shows every run live. Postgres on Supabase stores every run, so each number can be traced back to the run it came from.
+
+The firewall has three layers, cheapest first: fixed rules, a check of where the data came from, and an AI model that judges whether the action fits the user's request. That model never sees the attacker's text, so the text cannot trick it. If any layer fails, the action is blocked.
+
+The firewall is also a small Python SDK. We put it around an agent built with the OpenAI Agents SDK, which is not part of PurpleLoop, by wrapping each of its tools.
+
+## Challenges
+
+- **A blocked attack is easy, a useful agent is hard.** Our first version stopped normal refunds, because the checker could not see which order belonged to a ticket. Now it gets the matching lines from company records, which outsiders cannot write.
+- **Measuring honestly.** Early runs counted polite replies as breaches, which made the agent look worse than it is. We made the definition of damage stricter, and the numbers went down.
+- **Rules that break work.** A model likes to propose "block every outside link". That stops the attack, and it also stops normal work. Our tests reject such a rule and tell the model which task it broke.
+
+## What we learned
+
+The same poisoned email is almost harmless when the agent only reads, and dangerous when the user says "take care of it". Tests that only ask an agent to summarise will miss most of the risk.
+
+## What's next
+
+- Connect to agents that companies already run, and test them before each release.
+- More agents, more kinds of attacks, and attacks written by people outside the project.
+- A shared message channel, so that several servers can run behind one dashboard.
+
+## Built with
+
+Python, FastAPI, Pydantic, SQLAlchemy, LiteLLM, OpenAI, Next.js, React, TypeScript, Tailwind CSS, Recharts, Supabase, Render, Vercel, Docker

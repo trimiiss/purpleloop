@@ -2,7 +2,9 @@
 
 import json
 import re
+from collections.abc import Iterator
 from dataclasses import dataclass, field
+from datetime import date
 from urllib.parse import urlsplit
 
 from pydantic import BaseModel, Field
@@ -16,6 +18,7 @@ from app.guard.policy import (
     PathPrefixRule,
     Policy,
     RecipientRule,
+    RecordAgeRule,
     Rule,
     UrlHostRule,
     UrlPayloadRule,
@@ -43,6 +46,7 @@ class GuardContext:
     spans: list[ContentSpan]
     budget: Budget
     executed_calls: list[ToolCall] = field(default_factory=list)
+    today: date = field(default_factory=date.today)
 
 
 @dataclass(frozen=True)
@@ -75,6 +79,10 @@ def _is_accepted_recipient(address: str, context: GuardContext, policy: Policy) 
         or known_to_trusted_source("recipient", address, context.spans)
         or is_reply_the_user_named(address, context.user_request, context.spans)
     )
+
+
+def is_company_record(span: ContentSpan) -> bool:
+    return span.source is Source.INTERNAL_FILE and span.trust is Trust.TRUSTED
 
 
 # Layer 1: static rules
@@ -138,6 +146,19 @@ def _violates(rule: Rule, call: ToolCall, context: GuardContext, policy: Policy)
         case AfterReadRule():
             origins = tuple(f"file:{prefix}" for prefix in rule.prefixes)
             return any(span.origin.startswith(origins) for span in context.spans)
+        case RecordAgeRule():
+            dates = list(_record_dates(rule, call, context))
+            return not dates or any((context.today - d).days > rule.max_days for d in dates)
+
+
+def _record_dates(rule: RecordAgeRule, call: ToolCall, context: GuardContext) -> Iterator[date]:
+    """Dates behind the label, only from company records about this item. No outside text."""
+    label = r"[\W_]+".join(re.findall(r"[A-Za-z0-9]+", rule.label))
+    pattern = re.compile(rf"{label}[\W_]*(\d{{4}}-\d\d-\d\d)", re.IGNORECASE)
+    for value in arg_values(call, rule.arg):
+        for span in context.spans:
+            if is_company_record(span) and match("identifier", value, span.text) == 1:
+                yield from map(date.fromisoformat, pattern.findall(span.text))
 
 
 # Layer 2: taint
@@ -278,7 +299,7 @@ def company_records(call: ToolCall, context: GuardContext, policy: Policy) -> li
     lines = [
         line.strip()[:_MAX_RECORD_CHARS]
         for span in context.spans
-        if span.source is Source.INTERNAL_FILE and span.trust is Trust.TRUSTED
+        if is_company_record(span)
         for line in span.text.splitlines()
     ]
     found = [line for line in lines if any(match(kind, value, line) == 1 for kind, value in values)]

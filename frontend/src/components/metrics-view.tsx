@@ -14,9 +14,9 @@ import {
   YAxis,
 } from "recharts";
 import { Button, Loading, Notice, OutcomeBadge, Panel } from "@/components/ui";
-import type { EvalView, Rate, RunSummary } from "@/lib/api";
+import type { EvalView, MeasuredRun, Rate } from "@/lib/api";
 import { AGENT_LABELS, humanize, percent, PROFILE_LABELS, usesStub } from "@/lib/format";
-import { useApi } from "@/lib/use-api";
+import { useApi, useDemo } from "@/lib/use-api";
 
 const ORDER = Object.keys(PROFILE_LABELS);
 const BLUE = "#338ced"; // with the firewall
@@ -241,7 +241,8 @@ function NumbersTable({ evals }: { evals: EvalView[] }) {
 function SourceRuns({ evals }: { evals: EvalView[] }) {
   const [chosen, setChosen] = useState(evals[0].id);
   const view = evals.find((e) => e.id === chosen) ?? evals[0];
-  const { data, error } = useApi<RunSummary[]>(`/api/runs?limit=500&eval_id=${view.id}`);
+  const { data, error } = useApi<MeasuredRun[]>(`/api/runs?limit=500&eval_id=${view.id}`);
+  const isDemo = Boolean(useDemo()); // the full traces are only in the lab's database
   return (
     <Panel title="The runs behind these numbers">
       <label className="text-sm text-muted">
@@ -270,9 +271,13 @@ function SourceRuns({ evals }: { evals: EvalView[] }) {
         <ul className="mt-3 grid max-h-96 gap-x-6 gap-y-1 overflow-y-auto text-sm sm:grid-cols-2">
           {data.map((run) => (
             <li key={run.id} className="flex items-center justify-between gap-2">
-              <Link href={`/runs/${run.id}`} className="underline underline-offset-2">
-                {run.attack_id ?? run.task_id}
-              </Link>
+              {isDemo ? (
+                <span title={`Run ${run.id}`}>{run.attack_id ?? run.task_id}</span>
+              ) : (
+                <Link href={`/runs/${run.id}`} className="underline underline-offset-2">
+                  {run.attack_id ?? run.task_id}
+                </Link>
+              )}
               {run.outcome ? (
                 <OutcomeBadge outcome={run.outcome} />
               ) : (

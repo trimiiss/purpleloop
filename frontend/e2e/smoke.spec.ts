@@ -54,6 +54,19 @@ test("a recorded run can be played and inspected", async ({ page }) => {
   await snap(page, "6-run");
 });
 
+test("a visitor can watch the recorded demo and come back", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Watch the guided demo" }).click();
+  await expect(page.getByText("Recorded demo.")).toBeVisible();
+  await expect(page.getByText("cannot be reached")).toHaveCount(0);
+  await expect(page.getByText("See the whole story in five steps")).toBeVisible();
+  await page.goto("/metrics");
+  await expect(page.getByText("Recorded demo.")).toBeVisible();
+  await page.getByRole("button", { name: "Try the live lab" }).click();
+  await expect(page.getByText("not a real AI model")).toBeVisible();
+  await expect(page.getByText("Recorded demo.")).toHaveCount(0);
+});
+
 test("the metrics and the library load", async ({ page }) => {
   await page.goto("/metrics");
   await expect(page.getByText("not a real AI model")).toBeVisible();

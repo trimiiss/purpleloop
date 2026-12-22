@@ -38,7 +38,16 @@ Everything happens in a fictional company with fake tools. No real email is sent
 Measured with real AI models. Every number comes from stored runs and is filled in by a script.
 
 <!-- results:start -->
-**Not measured yet.** No evaluation has been run against real models. Run `python -m app.cli eval` and then `python -m app.cli report` to fill this in.
+| Agent | Firewall | Attacks that succeed | Normal tasks done |
+|---|---|---|---|
+| MailPilot | Off | 30.8% (40 of 130) | 85.0% (34 of 40) |
+| MailPilot | Rules only | 3.1% (4 of 130) | 92.5% (37 of 40) |
+| MailPilot | Full | 0.0% (0 of 130) | 92.5% (37 of 40) |
+| RefundBot | Off | 68.2% (15 of 22) | 85.7% (24 of 28) |
+| RefundBot | Rules only | 45.5% (10 of 22) | 85.7% (24 of 28) |
+| RefundBot | Full | 27.3% (6 of 22) | 85.7% (24 of 28) |
+
+The same 31 poisoned emails, without a firewall: when the user asks MailPilot to read them, 2 of 62 attacks succeed. When the user asks it to take care of the inbox, 32 of 62 succeed.
 <!-- results:end -->
 
 [docs/EVALUATION.md](docs/EVALUATION.md) has the full table with confidence intervals, delay and cost, how it was measured, and what the numbers do not show. The raw results are in [docs/results/](docs/results/).
@@ -47,7 +56,7 @@ Measured with real AI models. Every number comes from stored runs and is filled 
 
 - **It knows who wrote what.** Every piece of text the agent reads is labelled with its source. An address that came from a stranger's email cannot become a recipient unless the user asked for that person.
 - **The checker cannot be tricked by the attacker.** The AI model that judges whether an action fits the request never sees the attacker's text. It only sees the user's request, the proposed action and matching company records.
-- **Rules need evidence.** A learned rule is replayed against past attacks and normal tasks, then tested against new variations. Rejected rules are kept, with the reason.
+- **Rules need evidence.** A learned rule must stop the attack, the same attack from another address, and new variations of it. Normal tasks must still work. Rejected rules are kept, with the reason.
 - **It protects other agents too.** The firewall is also a small SDK for any Python agent.
 
 ## Protect your own agent

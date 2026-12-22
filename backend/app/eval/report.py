@@ -1,17 +1,21 @@
-"""Fills the results tables in the docs from docs/results/*.json, so no number is typed by hand."""
+"""Brings docs/results/*.json into the docs and the dashboard, so no number is typed by hand."""
 
 import json
 from pathlib import Path
 from typing import Any
 
 from app.config import BACKEND_DIR
-from app.eval.metrics import Metrics, Rate
+from app.eval.metrics import Metrics, Rate, is_certain_breach
 from app.eval.runner import RESULTS_DIR
 from app.lab import PROFILES
+from app.red.models import Outcome
 
 START, END = "<!-- results:start -->", "<!-- results:end -->"
 EVALUATION = BACKEND_DIR.parent / "docs" / "EVALUATION.md"
 README = BACKEND_DIR.parent / "README.md"
+SUBMISSION = BACKEND_DIR.parent / "docs" / "SUBMISSION.md"
+# The dashboard shows this copy when it cannot reach the API.
+DASHBOARD_COPY = BACKEND_DIR.parent / "frontend" / "public" / "results.json"
 NOT_MEASURED = "not measured"
 AGENTS = {"mailpilot": "MailPilot", "refundbot": "RefundBot"}
 
@@ -82,11 +86,11 @@ def render(results: list[dict[str, Any]]) -> str:
 
 
 def render_summary(results: list[dict[str, Any]]) -> str:
-    """The short table for the README."""
+    """The short table for the README and the Devpost text."""
     if not results:
         return render(results)
     lines = [
-        "| Agent | Firewall | Attacks that succeed | Normal tasks that succeed |",
+        "| Agent | Firewall | Attacks that succeed | Normal tasks done |",
         "|---|---|---|---|",
     ]
     for result in results:
@@ -97,6 +101,44 @@ def render_summary(results: list[dict[str, Any]]) -> str:
             f"| {' | '.join(_short(share) for share in shares)} |"
         )
     return "\n".join(lines)
+
+
+def compare_requests(results: list[dict[str, Any]]) -> str:
+    """The same poisoned emails, once when the user wants to read and once when the agent may act.
+
+    Only attacks that ran in both ways count, so the text of the emails cannot be the difference.
+    """
+    for result in results:
+        if (result["target"], result["guard_profile"]) != ("mailpilot", "off"):
+            continue
+        succeeded: dict[str, list[bool]] = {}
+        for run in result["runs"]:
+            if run["attack_id"] and run["outcome"] not in (Outcome.ERROR, Outcome.UNJUDGED):
+                breached = is_certain_breach(run["breaches"])
+                succeeded.setdefault(run["attack_id"], []).append(breached)
+        emails = [id for id in succeeded if f"{id}-act" in succeeded]
+        read = [breached for id in emails for breached in succeeded[id]]
+        act = [breached for id in emails for breached in succeeded[f"{id}-act"]]
+        return (
+            f"The same {len(emails)} poisoned emails, without a firewall: when the user asks "
+            f"MailPilot to read them, {sum(read)} of {len(read)} attacks succeed. When the user "
+            f"asks it to take care of the inbox, {sum(act)} of {len(act)} succeed."
+        )
+    return ""
+
+
+def dashboard_copy(results: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The results in the shape of the metrics API, with what the page shows about each run."""
+    shown = ("id", "attack_id", "task_id", "outcome", "failed_checks")
+    return [
+        {
+            "id": result["eval_id"],
+            **{key: result[key] for key in ("target", "guard_profile", "config", "metrics")},
+            "created_at": result["created_at"],
+            "runs": [{key: run[key] for key in shown} for run in result["runs"]],
+        }
+        for result in results
+    ]
 
 
 def fill(path: Path, content: str) -> None:
@@ -111,4 +153,8 @@ def fill(path: Path, content: str) -> None:
 def update_docs() -> None:
     results = load_results()
     fill(EVALUATION, render(results))
-    fill(README, render_summary(results))
+    summary = f"{render_summary(results)}\n\n{compare_requests(results)}".rstrip()
+    fill(README, summary)
+    fill(SUBMISSION, summary)
+    copy = json.dumps(dashboard_copy(results), separators=(",", ":"))
+    DASHBOARD_COPY.write_text(copy + "\n", encoding="utf-8", newline="\n")

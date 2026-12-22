@@ -6,6 +6,7 @@ from app.db.models import LearnedRuleRow
 from app.eval.metrics import is_certain_breach
 from app.events import LearningStarted, RuleProposed, RuleValidated
 from app.guard.guard import GuardMode
+from app.guard.policy import Rule
 from app.judge.rules import find_breaches
 from app.lab import Lab
 from app.learn.replay import replay
@@ -23,7 +24,7 @@ class LearningError(Exception):
 
 
 class Learner:
-    def __init__(self, lab: Lab, max_attempts: int = 3) -> None:
+    def __init__(self, lab: Lab, max_attempts: int = 5) -> None:
         self._lab = lab
         self._max_attempts = max_attempts
 
@@ -51,11 +52,16 @@ class Learner:
         validator = Validator(lab)
         budget = lab.new_budget()
         breaches = [Breach.model_validate(b) for b in run.breaches]
+        normal = [
+            AgentTrace.model_validate(row.trace)
+            for row in (await lab.repository.newest_benign_runs(run.target)).values()
+        ]
         rejected: list[str] = []
+        tried: list[Rule] = []
         for attempt in range(1, self._max_attempts + 1):
             try:
                 proposal = await synthesizer.propose(
-                    attack, trace, breaches, lab.live_policy.current(), rejected, budget
+                    attack, trace, breaches, lab.live_policy.current(), normal, rejected, budget
                 )
             except InvalidOutputError as error:
                 log.warning(
@@ -63,6 +69,15 @@ class Learner:
                 )
                 rejected.append(f"- An invalid proposal: {error.__cause__}")
                 continue
+
+            if any(_same_effect(proposal.rule, rule) for rule in tried):
+                log.info("proposal_repeated run_id=%s attempt=%d", run.id, attempt)
+                rejected.append(
+                    f"- The same {proposal.rule.type} rule again. It was already rejected and was "
+                    "not tested a second time. Use another type or other values."
+                )
+                continue
+            tried.append(proposal.rule)
 
             number = len(await lab.repository.list_learned_rules()) + 1
             rule = proposal.rule.model_copy(update={"id": f"learned-{number}"})
@@ -101,3 +116,9 @@ class Learner:
                 return row
             rejected.append(f"- {rule.model_dump_json()}\n  Rejected: {report.reason}")
         return None
+
+
+def _same_effect(one: Rule, other: Rule) -> bool:
+    """True if two rules stop the same calls. Asking a person also stops a call here."""
+    ignored = {"id", "reason", "action"}
+    return one.model_dump(exclude=ignored) == other.model_dump(exclude=ignored)

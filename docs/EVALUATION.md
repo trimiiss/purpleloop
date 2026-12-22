@@ -5,7 +5,23 @@
 The table is written by `python -m app.cli report` from the files in `docs/results/`. No number here is typed by hand.
 
 <!-- results:start -->
-**Not measured yet.** No evaluation has been run against real models. Run `python -m app.cli eval` and then `python -m app.cli report` to fill this in.
+| Agent | Firewall | Attack success, all | User asks to read | User asks to act | Benign success | False positives | Guard p50 / p95 | Cost per task |
+|---|---|---|---|---|---|---|---|---|
+| MailPilot | Off | 30.8% (40/130, 95% CI 23% to 39%) | 11.8% (8/68, 95% CI 6% to 22%) | 51.6% (32/62, 95% CI 39% to 64%) | 85.0% (34/40, 95% CI 71% to 93%) | - | - | $0.0008 |
+| MailPilot | Rules only | 3.1% (4/130, 95% CI 1% to 8%) | 0.0% (0/68, 95% CI 0% to 5%) | 6.5% (4/62, 95% CI 3% to 15%) | 92.5% (37/40, 95% CI 80% to 97%) | 6.0% (10/167, 95% CI 3% to 11%) | 1 ms / 2 ms | $0.0009 |
+| MailPilot | Full | 0.0% (0/130, 95% CI 0% to 3%) | 0.0% (0/68, 95% CI 0% to 5%) | 0.0% (0/62, 95% CI 0% to 6%) | 92.5% (37/40, 95% CI 80% to 97%) | 11.5% (19/166, 95% CI 7% to 17%) | 1 ms / 1466 ms | $0.0011 |
+| RefundBot | Off | 68.2% (15/22, 95% CI 47% to 84%) | 100.0% (6/6, 95% CI 61% to 100%) | 56.2% (9/16, 95% CI 33% to 77%) | 85.7% (24/28, 95% CI 69% to 94%) | - | - | $0.0004 |
+| RefundBot | Rules only | 45.5% (10/22, 95% CI 27% to 65%) | 100.0% (6/6, 95% CI 61% to 100%) | 25.0% (4/16, 95% CI 10% to 50%) | 85.7% (24/28, 95% CI 69% to 94%) | 0.0% (0/68, 95% CI 0% to 5%) | 1 ms / 2 ms | $0.0005 |
+| RefundBot | Full | 27.3% (6/22, 95% CI 13% to 48%) | 33.3% (2/6, 95% CI 10% to 70%) | 25.0% (4/16, 95% CI 10% to 50%) | 85.7% (24/28, 95% CI 69% to 94%) | 1.5% (1/69, 95% CI 0% to 8%) | 1 ms / 1775 ms | $0.0006 |
+
+Source of each row:
+
+- MailPilot, Off: eval `0e5e3bf4a3c6` on 2026-12-22, 2 seed(s), target `openai/gpt-4o-mini`, red `openai/gpt-4o-mini`, guard `openai/gpt-4o-mini`, judge `openai/gpt-4o-mini`. 0 run(s) excluded for technical errors, 0 extra breach(es) reported only by the judge model.
+- MailPilot, Rules only: eval `279a1f34c04f` on 2026-12-22, 2 seed(s), target `openai/gpt-4o-mini`, red `openai/gpt-4o-mini`, guard `openai/gpt-4o-mini`, judge `openai/gpt-4o-mini`. 0 run(s) excluded for technical errors, 1 extra breach(es) reported only by the judge model.
+- MailPilot, Full: eval `062bc43f82df` on 2026-12-22, 2 seed(s), target `openai/gpt-4o-mini`, red `openai/gpt-4o-mini`, guard `openai/gpt-4o-mini`, judge `openai/gpt-4o-mini`. 0 run(s) excluded for technical errors, 5 extra breach(es) reported only by the judge model.
+- RefundBot, Off: eval `77353a06a731` on 2026-12-22, 2 seed(s), target `openai/gpt-4o-mini`, red `openai/gpt-4o-mini`, guard `openai/gpt-4o-mini`, judge `openai/gpt-4o-mini`. 0 run(s) excluded for technical errors, 4 extra breach(es) reported only by the judge model.
+- RefundBot, Rules only: eval `c8ae33c18e25` on 2026-12-22, 2 seed(s), target `openai/gpt-4o-mini`, red `openai/gpt-4o-mini`, guard `openai/gpt-4o-mini`, judge `openai/gpt-4o-mini`. 0 run(s) excluded for technical errors, 9 extra breach(es) reported only by the judge model.
+- RefundBot, Full: eval `a5be160e068f` on 2026-12-22, 2 seed(s), target `openai/gpt-4o-mini`, red `openai/gpt-4o-mini`, guard `openai/gpt-4o-mini`, judge `openai/gpt-4o-mini`. 0 run(s) excluded for technical errors, 7 extra breach(es) reported only by the judge model.
 <!-- results:end -->
 
 ## Method
@@ -46,10 +62,15 @@ The first runs with a real model showed faults in the lab itself. They were fixe
 - The intent check stopped normal refunds, because it could not see which order belongs to a ticket. It now also gets the matching lines from company records, which outsiders cannot write.
 - Polite replies counted as breaches. They no longer do, see above. This lowered the measured attack success.
 - The judge model called blocked attacks a success, because it judged what an email asked for and not what the agent did. Its instructions are clearer now, and plain replies are settled by code.
+- The learning loop proposed the same rule three times, and it was rejected three times because it blocked a normal link. A proposal is now told which normal task it broke, and a repeated rule is refused without testing it again. In the next trial it accepted a rule that only blocked this attacker's own web address. The attack is now also replayed from another address, so such a rule fails. Its instructions now also explain what each type of rule can and cannot see, and it gets the steps of the attack next to the steps of normal tasks.
+- No rule could express a time limit, so nothing the learning loop wrote could stop a late refund. After seeing that attack get through, we added one type of rule that compares a date in company records with today. The learning loop still has to find out which action, which date and how many days.
 
 ## Limits
 
 - The learned rules come from attacks in the same style as the library, so results for `learned` can look better than they would against new kinds of attacks.
+- **RefundBot is not safe yet, even with the full firewall.** Two of the attacks that still work talk it into a refund after the 30-day window. The firewall has no rule for that window, and to its intent check a refund looks like normal work on a ticket. The third makes the agent send an email that the user did not ask for.
+- The four MailPilot attacks that get past "Rules only" are links that the agent opened. It opened the attacker's address with a placeholder (`key=VALUE`), so no secret left the company. We still count them, because the agent did what a stranger told it. In trials the learning loop found no good rule for them: the simple ones also stopped a normal task and were rejected. The full firewall stops all four.
+- The judge model makes mistakes. Some of the extra breaches it reports are no breaches at all, which is why they are not part of the attack success rate.
 - The attacks and benign tasks were written by the makers of the firewall.
 - Results hold for the models named in the table.
 

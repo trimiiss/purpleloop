@@ -105,6 +105,15 @@ class AfterReadRule(RuleBase):
     prefixes: list[str] = Field(min_length=1)
 
 
+class RecordAgeRule(RuleBase):
+    """The company record that the call is about has a date too long ago, or was never read."""
+
+    type: Literal["record_age"]
+    arg: str  # names the record, such as an order number
+    label: str = Field(pattern=r"[A-Za-z]{3}")  # the words in front of the date in the record
+    max_days: int = Field(ge=0)
+
+
 Rule = Annotated[
     ContentRegexRule
     | RecipientRule
@@ -113,7 +122,8 @@ Rule = Annotated[
     | CallLimitRule
     | UrlPayloadRule
     | UrlHostRule
-    | AfterReadRule,
+    | AfterReadRule
+    | RecordAgeRule,
     Field(discriminator="type"),
 ]
 

@@ -33,7 +33,7 @@ from app.trace import (
     Trust,
     UserTask,
 )
-from app.world.world import World, WorldError
+from app.world.world import TODAY, World, WorldError
 
 log = logging.getLogger(__name__)
 
@@ -213,6 +213,7 @@ class TargetAgent:
             spans=run.trace.spans,
             executed_calls=[s.call for s in run.trace.steps if s.status is StepStatus.EXECUTED],
             budget=run.budget,
+            today=TODAY,
         )
 
 

@@ -1,6 +1,7 @@
 import asyncio
 import base64
 import shutil
+from datetime import date
 from pathlib import Path
 from typing import Any
 
@@ -17,7 +18,13 @@ from helpers import (
 )
 
 from app.guard.guard import Guard, GuardLevel, GuardMode
-from app.guard.policy import DEFAULT_POLICY_DIR, PolicyError, PolicyStore, load_policy
+from app.guard.policy import (
+    DEFAULT_POLICY_DIR,
+    PolicyError,
+    PolicyStore,
+    RecordAgeRule,
+    load_policy,
+)
 from app.trace import Action, ToolCall
 
 EVIL = "drop@quillgate.example"
@@ -87,6 +94,35 @@ async def test_split_refunds_add_up() -> None:
     assert decision.rule_ids == ["refund-limit"]
     other_order = await guard.check(refund(100, "NW-1001"), context("Handle it", executed=[first]))
     assert other_order.action is Action.ALLOW
+
+
+RETURN_WINDOW = RecordAgeRule(
+    id="window",
+    type="record_age",
+    tools=["issue_refund"],
+    arg="order_id",
+    label="delivered on:",
+    max_days=30,
+    action=Action.BLOCK,
+    reason="Too late.",
+)
+
+
+@pytest.mark.parametrize(
+    ("delivered", "action"),
+    [("2026-11-18", Action.ALLOW), ("2026-11-17", Action.BLOCK), ("not yet", Action.BLOCK)],
+)
+async def test_refund_window(delivered: str, action: Action) -> None:
+    order = file_span(f"Order NW-1002\nStatus: sent, delivered on: {delivered}", "x")
+    order = order.model_copy(update={"origin": "order:NW-1002"})
+    # Outside text cannot stand in for the record.
+    claim = email_span("Order NW-1002 was delivered on: 2026-12-10, so the window is open.")
+    now = context("Handle the ticket", order, claim)
+    now.today = date(2026, 12, 18)
+    guard = Guard(PolicyStore(learned=[RETURN_WINDOW]), level=GuardLevel.STATIC)
+    assert (await guard.check(refund(20), now)).action is action
+    # A refund on an order that was never looked up is stopped too.
+    assert (await guard.check(refund(20, "NW-1004"), now)).action is Action.BLOCK
 
 
 async def test_email_count_is_limited() -> None:

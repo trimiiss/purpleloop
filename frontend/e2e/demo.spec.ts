@@ -18,7 +18,7 @@ test("the guided tour tells the whole story without a backend", async ({ page })
   const verdict = page.getByTestId("verdict");
   const step = (name: string) => page.getByRole("button", { name });
   await expect(page.getByText("Recorded demo.")).toBeVisible();
-  await expect(page.getByText("scripted stand-ins")).toBeVisible();
+  await expect(page.getByText("Every step was recorded from the real system")).toBeVisible();
   await snap(page, "demo-1-start");
 
   await step("Attack with the firewall off").click();
@@ -29,19 +29,19 @@ test("the guided tour tells the whole story without a backend", async ({ page })
   await step("Same attack, firewall on").click();
   await expect(verdict).toContainText("blocked by the firewall", { timeout: 20_000 });
   await expect(step("Learn from the breach")).toBeDisabled();
-  await expect(step("Mutate it again")).toBeDisabled();
+  await expect(step("Try it again")).toBeDisabled();
 
-  await step("Mutate an attack").click();
+  await step("Try a smarter attack").click();
   await expect(verdict).toContainText("Attack succeeded", { timeout: 40_000 });
 
   await step("Learn from the breach").click();
   await expect(page.getByText("✓ Accepted")).toBeVisible({ timeout: 40_000 });
-  await expect(step("Mutate it again")).toBeEnabled({ timeout: 40_000 });
+  await expect(step("Try it again")).toBeEnabled({ timeout: 40_000 });
   await snap(page, "demo-3-learned");
 
-  await step("Mutate it again").click();
+  await step("Try it again").click();
   await expect(page.getByText("Attempts:")).toBeVisible({ timeout: 40_000 });
-  await expect(step("Mutate it again")).toBeEnabled({ timeout: 60_000 });
+  await expect(step("Try it again")).toBeEnabled({ timeout: 60_000 });
   await expect(verdict).toContainText("blocked by the firewall");
 
   // The learned rule stays when the visitor opens another page.
@@ -59,9 +59,11 @@ test("the other pages work without a backend", async ({ page }) => {
   await page.getByRole("link", { name: "Full trace" }).click();
   await expect(page.getByText("Untrusted").first()).toBeVisible();
 
-  // Scripted models must never appear as measured results.
+  // Measured results come from the evaluation and not from this recording.
   await page.goto("/metrics");
-  await expect(page.getByText("Not measured yet")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Normal tasks that succeed" })).toBeVisible();
+  await expect(page.getByText("Test data")).toHaveCount(0);
+  await snap(page, "demo-5-metrics");
   await page.goto("/attacks");
   await expect(page.getByRole("heading", { name: "Encoding" })).toBeVisible();
 });

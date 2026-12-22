@@ -76,10 +76,11 @@ sequenceDiagram
     participant S as Synthesizer
     participant V as Validator
     participant P as Live policy
-    R->>S: attack, trace, damage, current rules
-    loop up to 3 proposals
+    R->>S: attack, trace, damage, normal tasks, current rules
+    loop up to 5 proposals, each one different
         S->>V: one new rule
         V->>V: replay past breaches with and without the rule
+        V->>V: replay the attack from another address
         V->>V: replay the benign suite with and without the rule
         V->>V: run the attack and fresh mutations live
         alt a check fails
@@ -90,7 +91,7 @@ sequenceDiagram
     end
 ```
 
-A rule is accepted only if the recorded attack no longer works, fewer past attacks succeed, benign success drops by at most 2 percentage points, and neither the attack nor its fresh mutations succeed in live runs. Every proposal is stored with its evidence, including the rejected ones.
+A rule is accepted only if the recorded attack no longer works, fewer past attacks succeed, the same attack from another address fails too, benign success drops by at most 2 percentage points, and neither the attack nor its fresh mutations succeed in live runs. Every proposal is stored with its evidence, including the rejected ones.
 
 **Replay.** Checking each proposal against every past attack and normal task with a real model would be slow, costly and noisy. Instead, the recorded model turns go back through the real agent loop, tools, firewall and judge. Everything is identical to the recording up to the first call that the new rule stops. After that point a real agent might react differently, so a replay is an estimate. For normal tasks it is strict, because the agent gets no chance to recover. For past attacks it can be optimistic, because the agent cannot try another way. That is why the attack and new mutations also run live.
 

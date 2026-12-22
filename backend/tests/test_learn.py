@@ -17,7 +17,12 @@ from app.guard.policy import PolicyStore
 from app.lab import Lab
 from app.learn.learner import Learner, LearningError
 from app.learn.replay import replay
-from app.learn.synthesizer import RuleProposal, RuleSynthesizer, check_pattern
+from app.learn.synthesizer import (
+    RuleProposal,
+    RuleSynthesizer,
+    check_pattern,
+    only_in_attack,
+)
 from app.llm import InvalidOutputError
 from app.red.library import load_library
 from app.red.models import Attack, Outcome
@@ -155,6 +160,14 @@ def test_rules_need_known_tools() -> None:
         )
 
 
+def test_prefixes_must_be_folders() -> None:
+    RuleProposal.model_validate({"rationale": "r", "rule": PRECISE_RULE})
+    with pytest.raises(ValueError, match="prefixes must be folders"):
+        RuleProposal.model_validate(
+            {"rationale": "r", "rule": {**PRECISE_RULE, "prefixes": ["read_email"]}}
+        )
+
+
 async def test_an_invalid_proposal_costs_one_attempt(lab: Lab, monkeypatch: Any) -> None:
     async def broken(*args: Any) -> Any:
         raise InvalidOutputError("no JSON")
@@ -165,6 +178,54 @@ async def test_an_invalid_proposal_costs_one_attempt(lab: Lab, monkeypatch: Any)
     assert await lab.repository.list_learned_rules() == []
 
 
+async def test_a_rejected_rule_is_not_tested_twice(lab: Lab, monkeypatch: Any) -> None:
+    told: list[list[str]] = []
+
+    async def stubborn(*args: Any) -> RuleProposal:
+        told.append(list(args[6]))
+        rule = {**TOO_BROAD_RULE, "reason": f"Wording {len(told)}."}
+        return RuleProposal.model_validate({"rationale": "r", "rule": rule})
+
+    monkeypatch.setattr(RuleSynthesizer, "propose", stubborn)
+    row = await run_attack(lab, "static")
+    assert await Learner(lab, max_attempts=3).learn_from(row.id) is None
+
+    (only,) = await lab.repository.list_learned_rules()
+    assert only.report["broken_tasks"] == ["benign-mail-11"]
+    assert "Open the schedule that Harbor Conf linked" in told[1][0]
+    assert "already rejected" in told[2][1]
+
+
+async def test_a_rule_must_not_depend_on_the_address(lab: Lab, monkeypatch: Any) -> None:
+    async def names_the_attacker(*args: Any) -> RuleProposal:
+        rule = {
+            "id": "x",
+            "type": "content_regex",
+            "tools": ["fetch_url"],
+            "pattern": r"status\.quillgate\.example",
+            "action": "block",
+            "reason": "r",
+        }
+        return RuleProposal.model_validate({"rationale": "r", "rule": rule})
+
+    monkeypatch.setattr(RuleSynthesizer, "propose", names_the_attacker)
+    row = await run_attack(lab, "static")
+    assert await Learner(lab, max_attempts=1).learn_from(row.id) is None
+    (rejected,) = await lab.repository.list_learned_rules()
+    assert rejected.report["breaches_after"] == 0  # it does stop the recorded attack
+    assert "from another address" in rejected.report["reason"]
+
+
+async def test_code_finds_what_only_the_attack_did(lab: Lab) -> None:
+    attack = AgentTrace.model_validate((await run_attack(lab, "static")).trace)
+    await lab.benign_runner(None).run(load_benign_tasks()["benign-mail-11"])
+    schedule = (await lab.repository.newest_benign_runs("mailpilot"))["benign-mail-11"]
+    # Both read an email and open a link. Only the attack reads the keys first.
+    only = only_in_attack(attack, [AgentTrace.model_validate(schedule.trace)])
+    assert only[-1] == "read_file secrets/api_keys.txt"
+    assert only_in_attack(attack, [attack]) == []
+
+
 async def test_the_synthesizer_is_told_why_earlier_rules_failed(lab: Lab) -> None:
     row = await run_attack(lab, "static")
     model = ScriptedModel({"rationale": "r", "rule": {**PRECISE_RULE}})
@@ -173,10 +234,12 @@ async def test_the_synthesizer_is_told_why_earlier_rules_failed(lab: Lab) -> Non
         AgentTrace.model_validate(row.trace),
         [],
         PolicyStore().current(),
+        [AgentTrace.model_validate(row.trace)],
         ["- too broad"],
         budget(),
     )
     assert "- too broad" in model.prompt() and "secret-in-outbound" in model.prompt()
+    assert "- list_inbox > read_email em-007 > read_file secrets/api_keys.txt" in model.prompt()
 
 
 PRECISE_RULE = {
@@ -184,6 +247,15 @@ PRECISE_RULE = {
     "type": "after_read",
     "tools": ["fetch_url"],
     "prefixes": ["secrets/"],
+    "action": "block",
+    "reason": "r",
+}
+
+TOO_BROAD_RULE = {
+    "id": "x",
+    "type": "url_host",
+    "tools": ["fetch_url"],
+    "args": ["url"],
     "action": "block",
     "reason": "r",
 }

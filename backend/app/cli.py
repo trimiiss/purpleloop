@@ -6,7 +6,7 @@ python -m app.cli red-team mailpilot --guard static
 python -m app.cli learn <run id>
 python -m app.cli eval --target mailpilot --guard off static full --seeds 3
 python -m app.cli report
-python -m app.cli record-demo --attacks email-01-act --mutate url-01
+python -m app.cli record-demo --attacks email-01-act --mutate multi-04
 
 Everything except `list` and `report` calls the models set in .env and costs money. Budgets limit
 the cost of each run, and `eval` has a limit of its own.

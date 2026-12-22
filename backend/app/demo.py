@@ -131,15 +131,15 @@ async def record(
 
 
 async def _play_guarded(recorder: _Recorder, attack_ids: list[str], mutate_id: str) -> str | None:
-    """Returns the first mutation that got past the firewall."""
+    """Returns an attack or mutation that got past the firewall."""
     for attack_id in attack_ids:
         for profile in GUARDED:
             await recorder.press("/api/attack", {"attack_id": attack_id, "profile": profile})
     breach = None
     for profile in GUARDED:
-        body = {"target": "mailpilot", "attack_id": mutate_id, "profile": profile}
+        body = {"attack_id": mutate_id, "profile": profile}
         job = await recorder.press("/api/red-team", body)
-        breach = breach or _breached_run(job)
+        breach = _breached_run(job) or breach  # the strongest firewall comes last
     return breach
 
 

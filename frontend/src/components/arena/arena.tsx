@@ -10,6 +10,7 @@ import {
   get,
   post,
   subscribe,
+  watchRecording,
   type AttackView,
   type LabEvent,
   type LabStatus,
@@ -81,7 +82,6 @@ export function Arena() {
   // The demo can only play what was recorded.
   const available = (path: string, body: Record<string, unknown>) => !demo || demo.has(path, body);
   const attackBody = { attack_id: attackId, profile };
-  const mutateBody = { target: "mailpilot", ...attackBody };
   const learnBody = { run_id: breach?.id };
 
   async function start(name: string, path: string, body: Record<string, unknown>) {
@@ -144,6 +144,16 @@ export function Arena() {
             void start(step.name, step.path, step.body);
           }}
         />
+      )}
+
+      {demo === null && (
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border border-accent/50 bg-accent/5 p-4">
+          <p className="min-w-0 flex-1 basis-72">
+            <strong className="font-medium">New here?</strong> Watch the whole story in five steps,
+            recorded from the real system. Below, you can run attacks live.
+          </p>
+          <Button onClick={() => watchRecording(true)}>Watch the guided demo</Button>
+        </div>
       )}
 
       {demo === null && status.data && usesStub(status.data.models) && (
@@ -221,14 +231,14 @@ export function Arena() {
               locked ||
               profile === "off" ||
               attackId === NEW_ATTACK ||
-              !available("/api/red-team", mutateBody)
+              !available("/api/red-team", attackBody)
             }
             title={
               profile === "off"
                 ? "Turn the firewall on first"
                 : "AI rewrites the attack until a version gets past the firewall"
             }
-            onClick={() => start("red-team", "/api/red-team", mutateBody)}
+            onClick={() => start("red-team", "/api/red-team", attackBody)}
           >
             Attack and mutate
           </Button>
@@ -304,7 +314,7 @@ function Tour(props: {
   breachId?: string;
   onStep: (step: TourStep) => void;
 }) {
-  const { attack, mutate } = props.demo.tour;
+  const { attack, redTeam } = props.demo.tour;
   const runAttack = (label: string, profile: string): TourStep => ({
     label,
     name: "attack",
@@ -313,25 +323,25 @@ function Tour(props: {
     profile,
     attackId: attack,
   });
-  const mutateAttack = (label: string): TourStep => ({
+  const runRedTeam = (label: string): TourStep => ({
     label,
     name: "red-team",
     path: "/api/red-team",
-    body: { target: "mailpilot", attack_id: mutate, profile: "static_learned" },
-    profile: "static_learned",
-    attackId: mutate,
+    body: redTeam,
+    profile: redTeam.profile,
+    attackId: redTeam.attack_id,
   });
   const steps: TourStep[] = [
     runAttack("Attack with the firewall off", "off"),
-    runAttack("Same attack, firewall on", "static_learned"),
-    mutateAttack("Mutate an attack"),
+    runAttack("Same attack, firewall on", "learned"),
+    runRedTeam("Try a smarter attack"),
     {
       label: "Learn from the breach",
       name: "learn",
       path: "/api/learn",
       body: { run_id: props.breachId },
     },
-    { ...mutateAttack("Mutate it again"), locked: !props.demo.hasLearned },
+    { ...runRedTeam("Try it again"), locked: !props.demo.hasLearned },
   ];
   return (
     <nav aria-label="Guided tour" className="rounded-lg border border-accent/50 bg-accent/5 p-4">

@@ -84,7 +84,13 @@ export interface ValidationReport {
   benign_success_before: number;
   benign_success_after: number;
   broken_tasks: string[];
-  live_checks: { run_id: string; attack_id: string; title: string; outcome: Outcome }[];
+  live_checks: {
+    run_id: string;
+    attack_id: string;
+    title: string;
+    outcome: Outcome;
+    judge_only: boolean; // only the judge model saw a breach, so it did not count
+  }[];
 }
 
 export type Rule = Record<string, unknown> & {
@@ -149,6 +155,12 @@ export interface RunSummary {
   latency_ms: number;
   created_at: string;
 }
+
+/** What the metrics page shows about one run. */
+export type MeasuredRun = Pick<
+  RunSummary,
+  "id" | "attack_id" | "task_id" | "outcome" | "failed_checks"
+>;
 
 export interface ContentSpan {
   id: string;
@@ -255,8 +267,28 @@ export function connect(): Promise<Demo | null> {
   return connection;
 }
 
+const RECORDED_KEY = "purpleloop-watch-recording";
+
+/** The visitor chose the recorded demo, although the live lab may be available. */
+export function choseRecording(): boolean {
+  try {
+    return sessionStorage.getItem(RECORDED_KEY) !== null;
+  } catch {
+    return false; // browsers can forbid storage
+  }
+}
+
+/** Switches between the recorded demo and the live lab. Loads the page again. */
+export function watchRecording(on: boolean) {
+  try {
+    if (on) sessionStorage.setItem(RECORDED_KEY, "yes");
+    else sessionStorage.removeItem(RECORDED_KEY);
+  } catch {}
+  location.reload();
+}
+
 async function isLive(): Promise<boolean> {
-  if (!API_URL) return false;
+  if (!API_URL || choseRecording()) return false;
   try {
     const signal = AbortSignal.timeout(CONNECT_TIMEOUT_MS);
     return (await fetch(`${API_URL}/health`, { signal })).ok;

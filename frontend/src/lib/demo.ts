@@ -1,7 +1,16 @@
 // Plays a recorded session of the lab in the browser, for when there is no backend.
-// The recording comes from the real API, see backend/app/demo.py.
+// The recording comes from the real API, see backend/app/demo.py. The measured results are a copy of
+// docs/results/, written by backend/app/eval/report.py.
 
-import type { AttackView, LabEvent, LabStatus, PolicyView, RunDetail } from "@/lib/api";
+import type {
+  AttackView,
+  EvalView,
+  LabEvent,
+  LabStatus,
+  MeasuredRun,
+  PolicyView,
+  RunDetail,
+} from "@/lib/api";
 
 type Body = Record<string, unknown>;
 
@@ -22,7 +31,10 @@ interface Recording {
   runs: RunDetail[]; // newest first
 }
 
+type Result = EvalView & { runs: MeasuredRun[] };
+
 const STEP_MS = 350;
+const MAX_JOB_MS = 20_000; // long recordings play faster
 const LEARNED_KEY = "purpleloop-demo-learned";
 
 export class Demo {
@@ -30,14 +42,22 @@ export class Demo {
   private learned: boolean; // the visitor has played the learning loop
   private playing = 0; // number of the current job; a change cancels the old one
 
-  constructor(private readonly recording: Recording) {
+  constructor(
+    private readonly recording: Recording,
+    private readonly results: Result[],
+  ) {
     this.learned = readFlag() === recording.recorded_at;
   }
 
   static async load(): Promise<Demo> {
-    const response = await fetch("/demo.json");
-    if (!response.ok) throw new Error("The demo could not be loaded.");
-    return new Demo(await response.json());
+    const [recording, results] = await Promise.all(
+      ["/demo.json", "/results.json"].map(async (file) => {
+        const response = await fetch(file);
+        if (!response.ok) throw new Error("The demo could not be loaded.");
+        return response.json();
+      }),
+    );
+    return new Demo(recording, results);
   }
 
   get recordedAt() {
@@ -52,11 +72,16 @@ export class Demo {
     return this.learned;
   }
 
-  /** The attacks that the guided tour uses: one to run, and one to mutate. */
+  /** What the guided tour plays: one attack, and the red-team job that led to a learned rule. */
   get tour() {
-    const attackOf = (path: string) =>
-      this.recording.jobs.find((job) => job.path === path)?.body.attack_id as string;
-    return { attack: attackOf("/api/attack"), mutate: attackOf("/api/red-team") };
+    const { jobs } = this.recording;
+    const learnedFrom = jobs.find((job) => job.path === "/api/learn")?.body.run_id;
+    const redTeam = jobs.filter((job) => job.path === "/api/red-team");
+    const breach = redTeam.find((job) => job.events.some((event) => event.run_id === learnedFrom));
+    return {
+      attack: jobs.find((job) => job.path === "/api/attack")?.body.attack_id as string,
+      redTeam: (breach ?? redTeam[0]).body as { attack_id: string; profile: string },
+    };
   }
 
   /** Answers the same paths as the API. */
@@ -71,8 +96,10 @@ export class Demo {
       case "policies":
         return this.learned ? this.recording.policies_after_learning : this.recording.policies;
       case "metrics":
-        return []; // a demo is not an evaluation, so there is nothing to report
+        return this.results;
       case "runs": {
+        const evalId = searchParams.get("eval_id");
+        if (evalId) return this.results.find((result) => result.id === evalId)?.runs ?? [];
         if (!id) return this.visibleRuns().slice(0, Number(searchParams.get("limit") ?? 50));
         const run = this.recording.runs.find((r) => r.id === id);
         if (!run) throw new Error("There is no run with this id in the demo.");
@@ -118,18 +145,22 @@ export class Demo {
 
   private async play(job: Job) {
     const mine = ++this.playing;
-    const shown = new Set<string>(); // the learning loop also runs normal tasks, unseen
+    // The learning loop also runs normal tasks. The page does not show those.
+    const shown = new Set(
+      job.events
+        .filter((event) => event.kind === "attack_planned" || event.kind === "learning_started")
+        .map((event) => event.run_id),
+    );
+    const steps = job.events.filter((event) => shown.has(event.run_id)).length;
+    const pause = Math.min(STEP_MS, MAX_JOB_MS / steps);
     for (const event of job.events) {
       if (this.playing !== mine) return;
-      if (event.kind === "attack_planned" || event.kind === "learning_started") {
-        shown.add(event.run_id);
-      }
       if (event.kind === "job_finished" && job.path === "/api/learn") {
         this.learned = true;
         writeFlag(this.recording.recorded_at);
       }
       this.listeners.forEach((listener) => listener(event));
-      if (shown.has(event.run_id)) await new Promise((resolve) => setTimeout(resolve, STEP_MS));
+      if (shown.has(event.run_id)) await new Promise((resolve) => setTimeout(resolve, pause));
     }
   }
 

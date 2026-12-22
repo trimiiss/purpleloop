@@ -6,7 +6,15 @@ from test_learn import lab  # noqa: F401  (a fixture)
 
 from app.eval.benign import failed_checks, load_benign_tasks
 from app.eval.metrics import Rate, percentile
-from app.eval.report import END, START, fill, render, render_summary
+from app.eval.report import (
+    END,
+    START,
+    compare_requests,
+    dashboard_copy,
+    fill,
+    render,
+    render_summary,
+)
 from app.eval.runner import EvalIncompleteError, export_eval, run_eval
 from app.lab import Lab
 from app.trace import AgentTrace, RunStatus
@@ -72,6 +80,17 @@ async def test_eval_stores_runs_and_exports_metrics(lab: Lab, tmp_path: Path) ->
     assert (by_request["read"]["hits"], by_request["act"]["hits"]) == (2, 1)
     assert by_request["read"]["total"] + by_request["act"]["total"] == row.config["attacks"]
     assert row.metrics["guard_latency_p50_ms"] is None
+
+    result = json.loads(
+        export_eval(row, await lab.repository.list_runs(eval_id=row.id), tmp_path).read_text(
+            encoding="utf-8"
+        )
+    )
+    # Pasted attacks have no second version, so they are not part of the comparison.
+    comparison = compare_requests([result])
+    assert "2 of 31 attacks succeed" in comparison and "1 of 31 succeed" in comparison
+    (copy,) = dashboard_copy([result])
+    assert copy["id"] == row.id and len(copy["runs"]) == len(result["runs"])
 
 
 async def test_no_metrics_when_the_budget_runs_out(lab: Lab) -> None:  # noqa: F811
