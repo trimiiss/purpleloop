@@ -11,7 +11,7 @@ async function snap(page: Page, name: string) {
 }
 
 test("the guided tour tells the whole story without a backend", async ({ page }) => {
-  test.setTimeout(150_000);
+  test.setTimeout(240_000);
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto("/");

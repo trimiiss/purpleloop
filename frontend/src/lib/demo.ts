@@ -22,7 +22,7 @@ interface Recording {
   runs: RunDetail[]; // newest first
 }
 
-const STEP_MS = 600;
+const STEP_MS = 350;
 const LEARNED_KEY = "purpleloop-demo-learned";
 
 export class Demo {
