@@ -48,8 +48,10 @@ def export_env_file() -> None:
     """Copy .env into the process environment, where LiteLLM looks for provider API keys."""
     load_dotenv(BACKEND_DIR.parent / ".env")
     for name, value in os.environ.items():
-        if name.endswith("_API_KEY") and value != value.strip():
-            os.environ[name] = value.strip()
+        # A key pasted into a hosting form can come with quotes and line breaks.
+        clean = "".join(value.split()).strip("\"'")
+        if name.endswith("_API_KEY") and value != clean:
+            os.environ[name] = clean
 
 
 @lru_cache

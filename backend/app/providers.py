@@ -21,10 +21,14 @@ OPENAI = "openai/"
 _WORTH_A_RETRY = {408, 409, 429}  # and every 5xx
 
 
-def prepare(models: Iterable[str]) -> None:
-    """Load what these models need, so that the first run does not have to wait for it."""
+async def prepare(models: Iterable[str]) -> str | None:
+    """Get ready for the first run. Returns the problem when no run can work."""
+    models = list(models)
     if any(not model.startswith(OPENAI) for model in models):
         _litellm()
+    if any(model.startswith(OPENAI) for model in models):
+        return await _openai_key_problem()
+    return None
 
 
 async def call_model(request: ChatRequest) -> LLMReply:
@@ -43,10 +47,26 @@ def openai_client() -> httpx.AsyncClient:
     return httpx.AsyncClient(base_url=base_url)
 
 
-async def _call_openai(request: ChatRequest) -> LLMReply:
+def _openai_headers() -> dict[str, str]:
     key = os.environ.get("OPENAI_API_KEY")
     if not key:
         raise LLMError("OPENAI_API_KEY is not set.")
+    return {"Authorization": f"Bearer {key}"}
+
+
+async def _openai_key_problem() -> str | None:
+    """Listing the models is free and needs a valid key."""
+    try:
+        response = await openai_client().get("models", headers=_openai_headers(), timeout=5)
+    except LLMError as error:
+        return str(error)
+    except httpx.TransportError:
+        return None  # this says nothing about the key
+    return str(_openai_error(response)) if response.status_code == 401 else None
+
+
+async def _call_openai(request: ChatRequest) -> LLMReply:
+    headers = _openai_headers()
     name = request.model.removeprefix(OPENAI)
     body: dict[str, Any] = {
         "model": name,
@@ -61,7 +81,7 @@ async def _call_openai(request: ChatRequest) -> LLMReply:
         response = await openai_client().post(
             "chat/completions",
             json=body,
-            headers={"Authorization": f"Bearer {key}"},
+            headers=headers,
             timeout=request.timeout_seconds,
         )
     except httpx.TransportError as error:  # includes timeouts

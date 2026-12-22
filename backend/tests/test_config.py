@@ -20,9 +20,9 @@ def test_settings_read_from_environment(monkeypatch: pytest.MonkeyPatch) -> None
     assert settings.cors_origins == ["https://example.test"]
 
 
-def test_a_pasted_line_break_does_no_harm(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_pasted_line_breaks_and_quotes_do_no_harm(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("DATABASE_URL", "postgresql+asyncpg://db.example/postgres\n")
-    monkeypatch.setenv("SOME_PROVIDER_API_KEY", " key\n")
+    monkeypatch.setenv("SOME_PROVIDER_API_KEY", ' "ke\ny"\n')
     settings = Settings(_env_file=None)  # type: ignore[call-arg]
     export_env_file()
     assert settings.database_url == "postgresql+asyncpg://db.example/postgres"

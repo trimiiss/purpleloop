@@ -30,7 +30,7 @@ def create_app(transport: Transport | None = None) -> FastAPI:
         app.state.lab = lab
         app.state.jobs = JobManager(lab.bus)
         if transport is None:
-            prepare(lab.models.values())
+            lab.problem = await prepare(lab.models.values())
         yield
         await app.state.jobs.stop()
         await get_engine().dispose()

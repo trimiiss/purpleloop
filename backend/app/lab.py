@@ -44,6 +44,7 @@ class Lab:
         self.bus = EventBus()
         self.base_policy = PolicyStore()
         self.live_policy = PolicyStore()  # also has the learned rules, once they are loaded
+        self.problem: str | None = None  # why no run can work, found at the start
         self._transport = transport or call_model
         self._day: tuple[date, Budget] | None = None
 

@@ -122,6 +122,7 @@ Code decides first, by looking at what reached the sinks: a canary token or conf
 | SDK cannot reach the firewall | The call is blocked (`fail_closed`) |
 | Broken policy edit | The last working policy stays in force |
 | Model timeout or rate limit | Retries with growing delays, then the run ends as `error` |
+| OpenAI refuses the API key | A free request finds this at the start. Live runs stay off, and the dashboard says why |
 | Model returns invalid JSON | One repair attempt, then an error |
 | Run, day or evaluation reaches its budget | No further model calls; the run is marked and left out of metrics |
 | Judge model fails | The run is `unjudged` and left out of metrics |

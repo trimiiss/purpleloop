@@ -8,7 +8,7 @@ import pytest
 
 from app import providers
 from app.llm import ChatRequest, LLMError, LLMReply, TransientLLMError
-from app.providers import call_model
+from app.providers import call_model, prepare
 
 KEY = "test-key"
 USAGE = {
@@ -103,3 +103,30 @@ async def test_other_errors_are_final_and_never_show_the_key(
     with pytest.raises(LLMError, match="400: Unknown model") as caught:
         await ask(monkeypatch, httpx.Response(400, json={"error": {"message": "Unknown model"}}))
     assert not isinstance(caught.value, TransientLLMError)
+
+
+@pytest.mark.parametrize(
+    ("answer", "problem"),
+    [
+        (httpx.Response(200, json={"data": []}), None),
+        (httpx.Response(401), "OpenAI did not accept the API key."),
+        (httpx.Response(503), None),
+        (httpx.ConnectError("no network"), None),
+    ],
+)
+async def test_the_key_is_checked_at_the_start(
+    monkeypatch: pytest.MonkeyPatch, answer: httpx.Response | Exception, problem: str | None
+) -> None:
+    def server(request: httpx.Request) -> httpx.Response:
+        assert request.url.path == "/v1/models"  # free
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
+
+    client = httpx.AsyncClient(base_url="http://fake/v1", transport=httpx.MockTransport(server))
+    monkeypatch.setattr(providers, "openai_client", lambda: client)
+    monkeypatch.setenv("OPENAI_API_KEY", KEY)
+    assert await prepare(["openai/gpt-4o-mini"]) == problem
+
+    monkeypatch.delenv("OPENAI_API_KEY")
+    assert await prepare(["openai/gpt-4o-mini"]) == "OPENAI_API_KEY is not set."

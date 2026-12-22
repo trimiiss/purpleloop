@@ -27,7 +27,8 @@ ArenaProfile = Literal["off", "static_learned", "learned"]  # the firewall as it
 
 class LabStatus(BaseModel):
     models: dict[str, str]
-    ready: bool  # all required models are configured
+    ready: bool  # all required models are configured and can be used
+    problem: str | None
     needs_token: bool
     busy_with: str | None
     targets: list[str]
@@ -60,7 +61,8 @@ class Started(BaseModel):
 async def lab_status(lab: LabDep, jobs: JobsDep) -> LabStatus:
     return LabStatus(
         models=lab.models,
-        ready=all(role in lab.models for role in _ROLES),
+        ready=not lab.problem and all(role in lab.models for role in _ROLES),
+        problem=lab.problem,
         needs_token=bool(lab.settings.api_token),
         busy_with=jobs.current,
         targets=list(TOOLSETS),
@@ -75,6 +77,8 @@ def _start(lab: Lab, jobs: JobManager, name: str, work: Callable[[], Awaitable[o
     if missing:
         names = ", ".join(f"MODEL_{role.upper()}" for role in missing)
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, f"Not configured: {names}.")
+    if lab.problem:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, lab.problem)
     try:
         jobs.start(name, work)
     except JobBusyError as error:

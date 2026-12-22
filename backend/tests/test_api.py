@@ -113,6 +113,16 @@ async def test_missing_models_and_tokens(api: FastAPI, client: AsyncClient) -> N
     assert (await client.get("/api/status")).json()["ready"] is False
 
 
+async def test_a_refused_key_stops_runs_before_they_start(
+    api: FastAPI, client: AsyncClient
+) -> None:
+    api.state.lab.problem = "OpenAI did not accept the API key."
+    response = await client.post("/api/attack", json={"attack_id": "email-01", "profile": "off"})
+    assert response.status_code == 503 and "did not accept" in response.text
+    status = (await client.get("/api/status")).json()
+    assert status["ready"] is False and "did not accept" in status["problem"]
+
+
 async def test_the_daily_limit_stops_new_runs(api: FastAPI, client: AsyncClient) -> None:
     lab: Lab = api.state.lab
     lab.settings.daily_max_tokens = 0

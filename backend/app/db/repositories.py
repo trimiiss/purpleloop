@@ -117,11 +117,12 @@ class Repository:
     ) -> list[RunRow]:
         """Newest first. A filter is a column name and the value it must have.
 
-        `summaries` leaves out the trace and the world, which are large.
+        `summaries` leaves out the trace and the world, which are large. `attacks_only` also leaves
+        out attacks that failed for a technical reason.
         """
         query = select(RunRow).filter_by(**filters).order_by(RunRow.created_at.desc())
         if attacks_only:
-            query = query.where(RunRow.attack_id.is_not(None))
+            query = query.where(RunRow.attack_id.is_not(None), RunRow.outcome != "error")
         if summaries:
             large = (RunRow.trace, RunRow.world)
             query = query.options(*(defer(column, raiseload=True) for column in large))
