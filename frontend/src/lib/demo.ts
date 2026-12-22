@@ -31,7 +31,7 @@ export interface Recording {
   runs: RunDetail[]; // newest first
 }
 
-type Result = EvalView & { runs: MeasuredRun[] };
+export type Result = EvalView & { runs: MeasuredRun[] };
 
 const STEP_MS = 350;
 const MAX_JOB_MS = 20_000; // long recordings play faster

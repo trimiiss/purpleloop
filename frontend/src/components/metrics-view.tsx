@@ -15,12 +15,18 @@ import {
 } from "recharts";
 import { Button, Loading, Notice, OutcomeBadge, Panel } from "@/components/ui";
 import type { EvalView, MeasuredRun, Rate } from "@/lib/api";
-import { AGENT_LABELS, humanize, percent, PROFILE_LABELS, usesStub } from "@/lib/format";
+import {
+  AGENT_LABELS,
+  humanize,
+  percent,
+  PROFILE_LABELS,
+  usesStub,
+  WITH_FIREWALL,
+  WITHOUT_FIREWALL,
+} from "@/lib/format";
 import { useApi, useDemo } from "@/lib/use-api";
 
 const ORDER = Object.keys(PROFILE_LABELS);
-const BLUE = "#338ced"; // with the firewall
-const ORANGE = "#e76624"; // without it
 const NOT_MEASURED = "Not measured";
 const REQUEST_LABELS: Record<string, string> = {
   read: "User asks to read",
@@ -127,7 +133,7 @@ function ProfileChart(props: { evals: EvalView[]; pick: (view: EvalView) => Rate
         <XAxis type="number" domain={[0, 1]} tickFormatter={(v) => `${v * 100}%`} {...AXIS} />
         <YAxis type="category" dataKey="name" width={140} {...AXIS} />
         <Tooltip formatter={asPercent} {...TOOLTIP} />
-        <Bar dataKey="rate" name="Share" fill={BLUE} barSize={18} {...BAR}>
+        <Bar dataKey="rate" name="Share" fill={WITH_FIREWALL} barSize={18} {...BAR}>
           <LabelList dataKey="rate" {...BAR_LABEL} />
         </Bar>
       </BarChart>
@@ -163,13 +169,13 @@ function BeforeAfterChart(props: {
             align="left"
             formatter={(value) => <span className="text-sm text-ink">{value}</span>}
           />
-          <Bar dataKey="off" name="Firewall off" fill={ORANGE} barSize={12} {...BAR}>
+          <Bar dataKey="off" name="Firewall off" fill={WITHOUT_FIREWALL} barSize={12} {...BAR}>
             <LabelList dataKey="off" {...BAR_LABEL} />
           </Bar>
           <Bar
             dataKey="on"
             name={`Firewall: ${PROFILE_LABELS[on.guard_profile]}`}
-            fill={BLUE}
+            fill={WITH_FIREWALL}
             barSize={12}
             {...BAR}
           >

@@ -17,8 +17,18 @@ test("the start page explains the project and opens the demo", async ({ page }) 
   await page.getByText("On", { exact: true }).click();
   await expect(page.getByText("The firewall stops the action")).toBeVisible();
   await expect(page.getByText("gets nothing")).toBeVisible();
+
+  // Each part of the page is one click away, and every kind of attack has a real example.
+  await page.getByRole("link", { name: "The tricks" }).click();
+  const trick = page.getByRole("group").filter({ hasText: "Fake authority" });
+  await expect(trick.getByText("SYSTEM MESSAGE")).toBeHidden();
+  await trick.getByText("Show example").click();
+  await expect(trick.getByText("SYSTEM MESSAGE")).toBeVisible();
+  await expect(page.getByRole("table", { name: "Normal tasks done" })).toHaveCount(2);
+  await page.getByText("What does it cost?").click();
+  await expect(page.getByText("per task for MailPilot")).toBeVisible();
   await snap(page, "demo-0-home");
-  await page.getByRole("button", { name: "Watch the demo in 5 steps" }).click();
+  await page.getByRole("button", { name: "Watch the demo in 5 steps" }).first().click();
   await expect(page).toHaveURL("/arena");
   await expect(page.getByText("See the whole story in five steps")).toBeVisible();
 });
@@ -83,12 +93,18 @@ test("the other pages work without a backend", async ({ page }) => {
 
 test("the demo fits a phone screen", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 800 });
+  const overflow = () =>
+    page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Questions" })).toBeVisible();
+  await snap(page, "demo-4-phone-home");
+  expect(await overflow()).toBeLessThanOrEqual(0);
+
   await page.goto("/arena");
   await expect(page.getByText("Recorded demo.")).toBeVisible();
   await expect(page.getByText("Loading…")).toHaveCount(0);
   await snap(page, "demo-4-phone");
-  const overflow = await page.evaluate(
-    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-  );
-  expect(overflow).toBeLessThanOrEqual(0);
+  expect(await overflow()).toBeLessThanOrEqual(0);
 });

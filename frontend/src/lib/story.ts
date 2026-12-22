@@ -3,9 +3,9 @@
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import type { EvalView, LabEvent, Rate } from "@/lib/api";
-import type { Recording } from "@/lib/demo";
-import { AGENT_LABELS, describeArgs } from "@/lib/format";
+import type { Attack, LabEvent } from "@/lib/api";
+import type { Recording, Result } from "@/lib/demo";
+import { AGENT_LABELS, describeArgs, PROFILE_LABELS } from "@/lib/format";
 
 export interface Scene {
   request: string;
@@ -25,11 +25,31 @@ export interface Lesson {
   retries: { total: number; breached: number };
 }
 
-export interface Result {
+export interface Count {
+  hits: number;
+  total: number;
+}
+
+export interface AgentResult {
   agent: string;
-  attacks: { before: Rate; after: Rate };
-  tasks: { before: Rate; after: Rate };
-  stoppedByMistake: Rate;
+  setups: Result[]; // from no firewall to the strongest one that was measured
+  off: Result;
+  on: Result;
+  unsolved: string[]; // titles of the attacks that the strongest setup does not stop
+}
+
+export interface Trick {
+  category: string;
+  off: Count; // both agents together
+  on: Count;
+}
+
+/** The same attack texts, once when the user wants to read and once when the agent may act. */
+export interface Requests {
+  agent: string;
+  texts: number;
+  read: Count;
+  act: Count;
 }
 
 function read<T>(file: string): T {
@@ -37,10 +57,12 @@ function read<T>(file: string): T {
 }
 
 /** A new recording must still tell the story, so the build stops when a part is missing. */
-function need<T>(value: T | undefined, what: string): T {
+export function need<T>(value: T | undefined, what: string): T {
   if (value === undefined) throw new Error(`public/demo.json or results.json has no ${what}.`);
   return value;
 }
+
+const ACT = "-act"; // ends the id of an attack whose user lets the agent act
 
 type Of<K extends LabEvent["kind"]> = Extract<LabEvent, { kind: K }>;
 const ofKind = <K extends LabEvent["kind"]>(events: LabEvent[], kind: K) =>
@@ -48,15 +70,20 @@ const ofKind = <K extends LabEvent["kind"]>(events: LabEvent[], kind: K) =>
 
 export function loadStory() {
   const recording = read<Recording>("demo.json");
+  const evals = read<Result[]>("results.json");
   const library = recording.attacks
     .map(({ attack }) => attack)
-    .filter(({ id, origin }) => origin === "library" && !id.endsWith("-act")); // the same text twice
+    .filter(({ id, origin }) => origin === "library" && !id.endsWith(ACT)); // the same text twice
+  const results = resultsOf(evals, library);
   return {
     scene: sceneOf(recording),
     lesson: lessonOf(recording),
-    results: resultsOf(read<EvalView[]>("results.json")),
-    attackCount: library.length,
-    categories: [...new Set(library.map(({ category }) => category))].sort(),
+    results,
+    requests: requestsOf(results[0]),
+    tricks: tricksOf(results),
+    library,
+    rules: recording.policies.base_rules.map(({ reason }) => reason),
+    runCount: evals.reduce((sum, { runs }) => sum + runs.length, 0),
   };
 }
 
@@ -133,17 +160,44 @@ function lessonOf({ jobs, runs }: Recording): Lesson {
   };
 }
 
-/** The firewall being off against the strongest setup that was measured. */
-function resultsOf(evals: EvalView[]): Result[] {
+function resultsOf(evals: Result[], library: Attack[]): AgentResult[] {
+  const order = Object.keys(PROFILE_LABELS);
   return Object.entries(AGENT_LABELS).map(([target, agent]) => {
-    const mine = evals.filter((view) => view.target === target);
-    const off = need(mine.find((view) => view.guard_profile === "off"), `baseline of ${agent}`);
-    const on = need(mine.findLast((view) => view.guard_profile !== "off"), `result of ${agent}`);
-    return {
-      agent,
-      attacks: { before: off.metrics.attack_success, after: on.metrics.attack_success },
-      tasks: { before: off.metrics.benign_success, after: on.metrics.benign_success },
-      stoppedByMistake: on.metrics.false_positives,
-    };
+    const setups = evals
+      .filter((view) => view.target === target)
+      .sort((a, b) => order.indexOf(a.guard_profile) - order.indexOf(b.guard_profile));
+    const off = need(setups.find((view) => view.guard_profile === "off"), `baseline of ${agent}`);
+    const on = need(setups.findLast((view) => view.guard_profile !== "off"), `result of ${agent}`);
+    const unsolved = library.filter(({ id }) =>
+      on.runs.some((run) => run.outcome === "breached" && textOf(run.attack_id) === id),
+    );
+    return { agent, setups, off, on, unsolved: unsolved.map(({ title }) => title) };
   });
+}
+
+const textOf = (attackId: string | null) => attackId?.replace(new RegExp(`${ACT}$`), "");
+
+function requestsOf({ agent, off }: AgentResult): Requests {
+  const acted = off.runs.filter((run) => run.attack_id?.endsWith(ACT));
+  const texts = new Set(acted.map((run) => textOf(run.attack_id)));
+  const wasRead = off.runs.filter((run) => run.attack_id && texts.has(run.attack_id));
+  const count = (runs: Result["runs"]) => ({
+    hits: runs.filter((run) => run.outcome === "breached").length,
+    total: runs.length,
+  });
+  return { agent, texts: texts.size, read: count(wasRead), act: count(acted) };
+}
+
+/** The most successful trick first. */
+function tricksOf(results: AgentResult[]): Trick[] {
+  const sum = (views: Result[], category: string) =>
+    views
+      .map((view) => view.metrics.attack_success_by_category[category])
+      .filter(Boolean)
+      .reduce((a, b) => ({ hits: a.hits + b.hits, total: a.total + b.total }), { hits: 0, total: 0 });
+  const [off, on] = [results.map((result) => result.off), results.map((result) => result.on)];
+  const names = new Set(off.flatMap((view) => Object.keys(view.metrics.attack_success_by_category)));
+  return [...names]
+    .map((category) => ({ category, off: sum(off, category), on: sum(on, category) }))
+    .sort((a, b) => b.off.hits / b.off.total - a.off.hits / a.off.total);
 }

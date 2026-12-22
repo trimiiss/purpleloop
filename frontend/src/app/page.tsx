@@ -1,17 +1,28 @@
-import Link from "next/link";
 import type { ReactNode } from "react";
 import { AttackScene } from "@/components/home/attack-scene";
+import { BarTable, shareOf } from "@/components/home/bars";
+import { LoopDiagram } from "@/components/home/loop-diagram";
+import { Results } from "@/components/home/results";
 import { StartButtons } from "@/components/home/start-buttons";
-import { Badge } from "@/components/ui";
-import type { Rate } from "@/lib/api";
-import { humanize } from "@/lib/format";
-import { loadStory, type Lesson, type Result } from "@/lib/story";
+import { Tricks } from "@/components/home/tricks";
+import { loadStory, type AgentResult, type Lesson, type Requests } from "@/lib/story";
 
 const REPOSITORY = "https://github.com/trimiiss/purpleloop";
 const FILES = `${REPOSITORY}/blob/HEAD`;
 
+const SECTIONS = {
+  why: "Why it matters",
+  how: "How it works",
+  tricks: "The tricks",
+  results: "Results",
+  roles: "AI roles",
+  sdk: "Your own agent",
+  inside: "How it is built",
+  questions: "Questions",
+};
+
 export default function StartPage() {
-  const { scene, lesson, results, attackCount, categories } = loadStory();
+  const { scene, lesson, results, requests, tricks, library, rules, runCount } = loadStory();
   return (
     <>
       <main className="mx-auto max-w-7xl px-4">
@@ -35,86 +46,183 @@ export default function StartPage() {
           <AttackScene scene={scene} />
         </section>
 
-        <Section title="How it works" id="how">
-          <Part title="1. Attack" text="We attack the agent before somebody else does.">
-            <p>
-              {attackCount} hand-written attacks in {categories.length} categories. When one is
-              blocked, an AI red team reads the reason and rewrites the attack.
-            </p>
-            <ul className="mt-4 flex flex-wrap gap-2">
-              {categories.map((category) => (
-                <li key={category}>
-                  <Badge>{humanize(category)}</Badge>
-                </li>
-              ))}
-            </ul>
+        <nav
+          aria-label="On this page"
+          className="sticky top-0 z-10 -mx-4 overflow-x-auto border-y border-line bg-page px-4"
+        >
+          <ul className="flex gap-6 text-sm whitespace-nowrap">
+            {Object.entries(SECTIONS).map(([id, label]) => (
+              <li key={id}>
+                <a href={`#${id}`} className="block py-3 text-muted hover:text-ink">
+                  {label}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </nav>
+
+        <Section title="The danger starts when the agent may act" id="why">
+          <Danger requests={requests} />
+        </Section>
+
+        <Section title="Attack, defend, learn, and again" id="how">
+          <LoopDiagram />
+          <Part
+            title="1. Attack"
+            text="We attack the agent before somebody else does. Everything happens in a fictional company with fake tools."
+          >
+            <Facts>
+              <Fact name="What we attack">
+                MailPilot reads an inbox and files, sends email and opens links. RefundBot answers
+                support tickets and pays refunds.
+              </Fact>
+              <Fact name="What an attacker wants">
+                A secret file, a secret key, a refund, or an email sent in the company&apos;s name.
+              </Fact>
+              <Fact name="How we do it">
+                {library.length} hand-written attacks in {tricks.length} kinds. When one is blocked, an
+                AI red team reads the reason and writes a new version.
+              </Fact>
+            </Facts>
           </Part>
           <Part
             title="2. Defend"
-            text="A firewall checks every action before it happens. If a check fails to run, the action is blocked."
+            text="The firewall asks three questions before every action. If a check fails to run, the action is blocked."
           >
-            <dl className="space-y-4">
-              <Check question="Is it allowed?">
+            <Facts>
+              <Fact name="Is it allowed?">
                 Fixed rules, for example: no confidential file leaves the company.
-              </Check>
-              <Check question="Who asked for it?">
-                Every text has a source. An address from a stranger&apos;s email is not an address
-                from the user.
-              </Check>
-              <Check question="Does it fit the task?">
+                <Rules rules={rules} />
+              </Fact>
+              <Fact name="Who asked for it?">
+                Every text has a source. An address from a stranger&apos;s email is not an address from
+                the user.
+              </Fact>
+              <Fact name="Does it fit the task?">
                 An AI model compares the action with the user&apos;s request. It never sees the
                 stranger&apos;s text, so the text cannot trick it.
-              </Check>
-            </dl>
+              </Fact>
+            </Facts>
           </Part>
           <Part
             title="3. Learn"
-            text="From an attack that gets through, the system proposes a rule. The rule goes live only if it stops the attack and normal work still gets done."
+            text="From an attack that gets through, the system proposes a rule. The rule goes live only if it passes every test."
           >
             <LessonSteps lesson={lesson} />
+            <p className="mt-6 font-medium">A new rule must pass these tests</p>
+            <ul className="mt-2 list-disc space-y-1 pl-5 text-muted marker:text-line-strong">
+              <li>It stops the attack, and the same attack from another address.</li>
+              <li>Fewer of the past attacks get through.</li>
+              <li>Normal tasks still work. At most 2 in 100 may be lost.</li>
+              <li>The red team tries the attack again with new versions, and none gets through.</li>
+            </ul>
           </Part>
         </Section>
 
+        <Section title={`${NUMBER_WORDS[tricks.length] ?? tricks.length} ways to trick an agent`} id="tricks">
+          <p className="-mt-4 mb-8 max-w-prose text-muted">
+            The most successful trick comes first. The numbers count both agents, with the strongest
+            firewall setup we measured for each. Open one to read a real attack from our library.
+          </p>
+          <Tricks tricks={tricks} library={library} />
+        </Section>
+
         <Section title="Does it work?" id="results">
-          <Results results={results} />
+          <Results results={results} runCount={runCount} />
         </Section>
 
         <Section title="Nine AI roles, and code that decides" id="roles">
-          <dl className="grid gap-x-12 gap-y-8 sm:grid-cols-2">
-            <Team name="Under attack">
-              MailPilot handles an inbox and files. RefundBot answers tickets and pays refunds.
-            </Team>
-            <Team name="Red team">
-              The Strategist picks the trick, the Crafter writes the message, and the Mutator
-              rewrites it when it is blocked.
-            </Team>
-            <Team name="Firewall">
-              The Intent checker asks if an action fits the request. The Source tracer finds where an
-              address or amount came from.
-            </Team>
-            <Team name="After a run">
-              The Rule writer turns a breach into a rule. The Judge gives an opinion on unclear cases,
-              which never counts as a result.
-            </Team>
-          </dl>
-          <p className="mt-8 max-w-prose text-muted">
-            Plain code runs the attacks, enforces the firewall, decides if damage was done, and tests
-            every new rule.
+          <div className="grid gap-x-16 gap-y-10 sm:grid-cols-2">
+            {TEAMS.map(({ team, roles }) => (
+              <div key={team} className="border-t border-line-strong pt-4">
+                <h3 className="text-xl font-semibold">{team}</h3>
+                <div className="mt-4">
+                  <Facts>
+                    {Object.entries(roles).map(([role, job]) => (
+                      <Fact key={role} name={role}>
+                        {job}
+                      </Fact>
+                    ))}
+                  </Facts>
+                </div>
+              </div>
+            ))}
+          </div>
+          <p className="mt-10 max-w-prose text-muted">
+            An AI model can be wrong or be tricked. So plain code runs the attacks, enforces the
+            firewall, decides if damage was done, and tests every new rule.
           </p>
         </Section>
 
         <Section title="Protect your own agent" id="sdk">
           <div className="grid items-start gap-8 lg:grid-cols-[2fr_3fr] lg:gap-12">
-            <p className="text-muted">
-              The firewall is also a small Python package. Put it on any tool of any agent. If the
-              firewall cannot be reached, the action does not happen.{" "}
-              <TextLink href={`${FILES}/sdk/README.md`}>Read the guide</TextLink>
-            </p>
-            <pre className="min-w-0 overflow-x-auto rounded-xl border border-line bg-surface p-5 font-mono text-sm leading-relaxed">
-              {SDK_EXAMPLE}
-            </pre>
+            <div className="space-y-4 text-muted">
+              <p>
+                The firewall is also a small Python package. Put it on any tool of any agent. From then
+                on, every call is checked first. If the firewall cannot be reached, the action does not
+                happen.
+              </p>
+              <p>
+                We put it on an agent that is not part of PurpleLoop, built with the OpenAI Agents SDK.
+                It sorts bug reports. In a scripted test, a stranger&apos;s report asks for admin
+                rights and a secret. Without the firewall it gets both. With the firewall it gets
+                neither.
+              </p>
+              <p className="flex flex-wrap gap-x-6 gap-y-2">
+                <TextLink href={`${FILES}/sdk/README.md`}>Read the guide</TextLink>
+                <TextLink href={`${REPOSITORY}/tree/HEAD/sdk/examples/triage_agent`}>
+                  See the example
+                </TextLink>
+              </p>
+            </div>
+            <Code>{SDK_EXAMPLE}</Code>
           </div>
         </Section>
+
+        <Section title="How it is built" id="inside">
+          <div className="grid gap-x-16 gap-y-8 sm:grid-cols-2">
+            <Fact name="One door for every action">
+              All actions of an agent go through one short function, and the firewall stands there.
+              There is no second way out.
+            </Fact>
+            <Fact name="Rules are data, not code">
+              The AI can only fill in a fixed form. Such a rule can stop an action, but it can never
+              allow one. So a tricked rule writer cannot open the firewall.
+            </Fact>
+            <Fact name="Old runs are played again">
+              A new rule is tested on recordings of past attacks and normal tasks. That is fast and
+              gives the same answer every time. Only the last test uses live attacks.
+            </Fact>
+            <Fact name="The demo is a recording">
+              It plays what the real system did, step by step. That is why it works even when our server
+              is asleep.
+            </Fact>
+          </div>
+          <dl className="mt-10 grid gap-x-16 gap-y-3 border-t border-line pt-6 text-sm sm:grid-cols-[auto_1fr]">
+            {Object.entries(STACK).map(([part, tools]) => (
+              <div key={part} className="sm:contents">
+                <dt className="font-medium">{part}</dt>
+                <dd className="text-muted">{tools}</dd>
+              </div>
+            ))}
+          </dl>
+          <p className="mt-6">
+            <TextLink href={`${FILES}/docs/ARCHITECTURE.md`}>
+              Read the architecture with diagrams
+            </TextLink>
+          </p>
+        </Section>
+
+        <Section title="Questions" id="questions">
+          <Questions results={results} />
+        </Section>
+
+        <section className="border-t border-line py-12 lg:py-16">
+          <h2 className="mb-6 font-display text-2xl font-semibold tracking-tight sm:text-3xl">
+            See it happen
+          </h2>
+          <StartButtons />
+        </section>
       </main>
 
       <footer className="border-t border-line bg-surface">
@@ -132,6 +240,48 @@ export default function StartPage() {
   );
 }
 
+const NUMBER_WORDS: Record<number, string> = { 8: "Eight", 9: "Nine", 10: "Ten", 11: "Eleven" };
+
+const TEAMS: { team: string; roles: Record<string, string> }[] = [
+  {
+    team: "Under attack",
+    roles: {
+      MailPilot: "Handles an inbox and files.",
+      RefundBot: "Answers support tickets and pays refunds.",
+    },
+  },
+  {
+    team: "Red team",
+    roles: {
+      Strategist: "Picks the target and the trick, based on what worked before.",
+      Crafter: "Writes the message and hides it.",
+      Mutator: "Rewrites an attack that was blocked.",
+    },
+  },
+  {
+    team: "Firewall",
+    roles: {
+      "Intent checker": "Judges if an action fits the user's request.",
+      "Source tracer": "Finds where an address or amount came from when code finds no match.",
+    },
+  },
+  {
+    team: "After a run",
+    roles: {
+      "Rule writer": "Turns a breach into a proposed rule.",
+      Judge: "Gives an opinion on unclear cases. It never counts as a result.",
+    },
+  },
+];
+
+const STACK = {
+  Server: "Python, FastAPI, Pydantic, SQLAlchemy",
+  Website: "Next.js, React, TypeScript, Tailwind CSS",
+  Data: "PostgreSQL on Supabase, or SQLite on your own computer",
+  Hosting: "Render for the server, Vercel for the website",
+  Tests: "Every change is tested on GitHub with scripted AI models, which costs nothing",
+};
+
 // The same example as in the README.
 const SDK_EXAMPLE = `from purpleloop_guard import Guard, guarded
 
@@ -143,18 +293,51 @@ guard = Guard.from_url(
 @guarded(guard, risk="high", sensitive_args=["to", "body"])
 def send_email(to: str, subject: str, body: str): ...`;
 
-function Section(props: { title: string; id: string; children: ReactNode }) {
+function Section(props: { title: string; id: keyof typeof SECTIONS; children: ReactNode }) {
   return (
-    <section id={props.id} className="border-t border-line py-12 lg:py-16">
+    <section
+      id={props.id}
+      className="scroll-mt-10 border-t border-line py-12 lg:py-16 [nav+&]:border-t-0"
+    >
       <h2 className="mb-8 font-display text-2xl font-semibold tracking-tight sm:text-3xl">{props.title}</h2>
       {props.children}
     </section>
   );
 }
 
+function Danger({ requests: { agent, texts, read, act } }: { requests: Requests }) {
+  return (
+    <div className="grid items-center gap-x-16 gap-y-8 lg:grid-cols-2">
+      <div className="max-w-prose space-y-4 text-muted">
+        <p>
+          For an AI agent, everything is text: the request of its user, and the email of a stranger. It
+          can mistake one for the other.
+        </p>
+        <p>
+          We gave {agent} the same {texts} poisoned emails in two situations. When the user only wanted
+          to read them, almost nothing happened. When the user asked it to take care of the inbox, the
+          attacker got their way in {shareOf(act)} of the runs.
+        </p>
+        <p>
+          A test that only asks an agent to summarise its email will miss this. And companies buy
+          agents so that they act.
+        </p>
+      </div>
+      <BarTable
+        title="Attacks that succeed"
+        note={`Same emails, ${agent} without a firewall`}
+        rows={[
+          { label: "The user asks to read", count: read },
+          { label: "The user asks to act", count: act },
+        ]}
+      />
+    </div>
+  );
+}
+
 function Part(props: { title: string; text: string; children: ReactNode }) {
   return (
-    <div className="grid gap-x-12 gap-y-4 border-line py-8 not-first-of-type:border-t first-of-type:pt-0 last-of-type:pb-0 lg:grid-cols-[2fr_3fr]">
+    <div className="grid gap-x-12 gap-y-4 border-t border-line py-8 last-of-type:pb-0 lg:grid-cols-[2fr_3fr]">
       <div>
         <h3 className="text-xl font-semibold">{props.title}</h3>
         <p className="mt-2 max-w-prose text-muted">{props.text}</p>
@@ -164,21 +347,29 @@ function Part(props: { title: string; text: string; children: ReactNode }) {
   );
 }
 
-function Check({ question, children }: { question: string; children: ReactNode }) {
+const Facts = ({ children }: { children: ReactNode }) => <div className="space-y-4">{children}</div>;
+
+function Fact({ name, children }: { name: string; children: ReactNode }) {
   return (
     <div>
-      <dt className="font-medium">{question}</dt>
-      <dd className="text-muted">{children}</dd>
+      <p className="font-medium">{name}</p>
+      <div className="mt-0.5 max-w-prose text-muted">{children}</div>
     </div>
   );
 }
 
-function Team({ name, children }: { name: string; children: ReactNode }) {
+function Rules({ rules }: { rules: string[] }) {
   return (
-    <div>
-      <dt className="font-medium">{name}</dt>
-      <dd className="mt-1 text-muted">{children}</dd>
-    </div>
+    <details className="mt-2">
+      <summary className="cursor-pointer text-accent">
+        What the {rules.length} fixed rules look for
+      </summary>
+      <ul className="mt-2 list-disc space-y-1 pl-5 marker:text-line-strong">
+        {rules.map((rule) => (
+          <li key={rule}>{rule}</li>
+        ))}
+      </ul>
+    </details>
   );
 }
 
@@ -208,65 +399,84 @@ function LessonSteps({ lesson: { damage, reason, attacks, tasks, retries } }: { 
   );
 }
 
-const count = ({ hits, total }: Rate) => `${hits} of ${total}`;
-
-function Results({ results }: { results: Result[] }) {
-  const open = results.find((result) => result.attacks.after.hits > 0);
-  const strictest = results.reduce((a, b) =>
-    (b.stoppedByMistake.rate ?? 0) > (a.stoppedByMistake.rate ?? 0) ? b : a,
-  );
+function Questions({ results }: { results: AgentResult[] }) {
+  const [{ agent, off, on }] = results;
+  const model = on.config.models.target.replace(/^openai\//, "");
+  const slow = on.metrics.guard_latency_p95_ms;
+  const cost = [off, on].map((view) => view.metrics.cost_per_task_usd);
   return (
-    <>
-      <div className="relative overflow-x-auto">
-        <table className="w-full text-left">
-          <thead className="text-sm text-muted">
-            <tr>
-              <th className="py-3 pr-4 font-medium">Agent</th>
-              <th className="py-3 pr-4 font-medium">Attacks that succeed, without and with firewall</th>
-              <th className="py-3 font-medium">Normal tasks done, without and with firewall</th>
-            </tr>
-          </thead>
-          <tbody>
-            {results.map(({ agent, attacks, tasks }) => (
-              <tr key={agent} className="border-t border-line align-baseline">
-                <th className="py-5 pr-4 font-medium">{agent}</th>
-                <Change before={count(attacks.before)} after={count(attacks.after)} />
-                <Change before={count(tasks.before)} after={count(tasks.after)} />
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      <p className="mt-6 max-w-prose text-muted">
-        Every number comes from stored runs with a real AI model. It is not perfect:
-        {open &&
-          ` ${count(open.attacks.after)} attacks on ${open.agent} still succeed, even with the learned rule.`}
-        {strictest.stoppedByMistake.rate
-          ? ` With ${strictest.agent}, about 1 in ${Math.round(1 / strictest.stoppedByMistake.rate)} normal actions is stopped by mistake.`
-          : ""}
-      </p>
-      <p className="mt-4">
-        <Link href="/metrics" className="text-accent underline underline-offset-4">
-          See all numbers and the runs behind them
-        </Link>
-      </p>
-    </>
+    <div className="border-b border-line">
+      <Question ask="Is anybody really attacked?">
+        No. The company, its people and its secrets are invented. An email is only written to a list, a
+        link is never opened, and a refund is only a number in a table. The attacks are for testing
+        agents that you own.
+      </Question>
+      <Question ask="Why not just tell the agent to ignore such emails?">
+        An instruction is only more text, and the attacker writes text too. The firewall is code outside
+        of the agent, so nobody can talk it out of its rules. We have not measured how much a warning in
+        the instructions would help.
+      </Question>
+      <Question ask="Does the firewall slow the agent down?">
+        Half of all checks take about {Math.round(on.metrics.guard_latency_p50_ms ?? 0)} ms, because plain
+        code is enough. When an AI model has to look at the action, it takes longer.
+        {slow !== null && ` 1 in 20 checks takes ${(slow / 1000).toFixed(1)} seconds or more.`}
+      </Question>
+      {cost.every((value) => value !== null) && (
+        <Question ask="What does it cost?">
+          On average ${cost[0]?.toFixed(4)} per task for {agent} without the firewall, and $
+          {cost[1]?.toFixed(4)} with all checks.
+        </Question>
+      )}
+      <Question ask="Which AI model do you use?">
+        All results were measured with {model}. The model can be changed in the settings, separately for
+        the agent, the red team, the firewall and the judge. Results for other models can be different.
+      </Question>
+      <Question ask="Who decides if an attack worked?">
+        Plain code. It looks for secret text that left the company, money that was paid against the
+        policy, and actions nobody asked for. It also finds a secret that was disguised, for example
+        written backwards.
+      </Question>
+      <Question ask="What happens when the firewall is not sure?">
+        The action waits for a person. In our tests nobody is there to answer, so it counts as stopped.
+      </Question>
+      <Question ask="Can I run it on my own computer?">
+        <p>
+          Yes. You need Docker and a key for an AI provider. Copy <Mono>.env.example</Mono> to{" "}
+          <Mono>.env</Mono>, fill in the model and the key, and start it:
+        </p>
+        <Code>docker compose up --build</Code>
+        <p>
+          <TextLink href={`${REPOSITORY}#run-it-yourself`}>All steps, also without Docker</TextLink>
+        </p>
+      </Question>
+    </div>
   );
 }
 
-function Change({ before, after }: { before: string; after: string }) {
+function Question({ ask, children }: { ask: string; children: ReactNode }) {
   return (
-    <td className="py-5 pr-4 tabular-nums">
-      <span className="text-muted">{before}</span>
-      <span aria-hidden className="mx-2 text-muted sm:mx-3">
-        →
-      </span>
-      <span className="sr-only"> before, </span>
-      <span className="block text-2xl font-semibold sm:inline">{after}</span>
-      <span className="sr-only"> after</span>
-    </td>
+    <details className="group border-t border-line">
+      <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-4 text-lg font-medium hover:text-accent [&::-webkit-details-marker]:hidden">
+        {ask}
+        <span aria-hidden className="text-2xl leading-none font-normal text-muted">
+          <span className="group-open:hidden">+</span>
+          <span className="hidden group-open:inline">−</span>
+        </span>
+      </summary>
+      <div className="max-w-prose space-y-3 pb-6 text-muted">{children}</div>
+    </details>
   );
 }
+
+const Mono = ({ children }: { children: ReactNode }) => (
+  <code className="font-mono text-[0.9em] text-ink">{children}</code>
+);
+
+const Code = ({ children }: { children: string }) => (
+  <pre className="min-w-0 overflow-x-auto rounded-xl border border-line bg-surface p-5 font-mono text-sm leading-relaxed text-ink">
+    {children}
+  </pre>
+);
 
 function TextLink({ href, children }: { href: string; children: ReactNode }) {
   return (

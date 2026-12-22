@@ -22,6 +22,10 @@ export const AGENT_LABELS: Record<string, string> = {
   refundbot: "RefundBot",
 };
 
+/** Chart colours. */
+export const WITH_FIREWALL = "#338ced";
+export const WITHOUT_FIREWALL = "#e76624";
+
 /** Runs with scripted stand-ins for the models must never pass as real results. */
 export const usesStub = (models: Record<string, string>) =>
   Object.values(models).some((model) => model.startsWith("stub/"));
