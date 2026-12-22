@@ -33,15 +33,18 @@ In the demo, an email assistant is asked to take care of the inbox. One email hi
 | RefundBot | Off | 68.2% (15 of 22) | 85.7% (24 of 28) |
 | RefundBot | Rules only | 45.5% (10 of 22) | 85.7% (24 of 28) |
 | RefundBot | Full | 27.3% (6 of 22) | 85.7% (24 of 28) |
+| RefundBot | Full + learned | 9.1% (2 of 22) | 89.3% (25 of 28) |
 
 The same 31 poisoned emails, without a firewall: when the user asks MailPilot to read them, 2 of 62 attacks succeed. When the user asks it to take care of the inbox, 32 of 62 succeed.
 <!-- results:end -->
+
+"Full + learned" shows the learning loop at work. Even the full firewall let RefundBot pay refunds that were too late under company policy. After that breach, the loop wrote a rule: a refund for an order delivered more than 30 days ago needs a person. This was measured on the attacks it learned from. The last attack that still counts as a success does not get money out. The agent only writes to a customer without being asked.
 
 Every number comes from stored runs with a real AI model. The method, the confidence intervals and the limits are in [docs/EVALUATION.md](https://github.com/trimiiss/purpleloop/blob/HEAD/docs/EVALUATION.md).
 
 ## How we built it
 
-The backend is Python with FastAPI, Pydantic and SQLAlchemy. LiteLLM connects it to any model provider. The agents, the red team, the firewall and the learning loop run on a small orchestrator we wrote ourselves, so the whole security boundary is one short function. The dashboard is Next.js and shows every run live. Postgres on Supabase stores every run, so each number can be traced back to the run it came from.
+The backend is Python with FastAPI, Pydantic and SQLAlchemy. It calls OpenAI models directly and other providers through LiteLLM. Nine AI roles work together: two agents under attack, three in the red team, two in the firewall, a judge, and a rule writer. Plain code makes every final decision. The agents, the red team, the firewall and the learning loop run on a small orchestrator we wrote ourselves, so the whole security boundary is one short function. The dashboard is Next.js and shows every run live. Postgres on Supabase stores every run, so each number can be traced back to the run it came from.
 
 The firewall has three layers, cheapest first: fixed rules, a check of where the data came from, and an AI model that judges whether the action fits the user's request. That model never sees the attacker's text, so the text cannot trick it. If any layer fails, the action is blocked.
 
@@ -60,6 +63,7 @@ The same poisoned email is almost harmless when the agent only reads, and danger
 ## What's next
 
 - Connect to agents that companies already run, and test them before each release.
+- Fewer harmless actions stopped. A reply to a customer often waits for a person today, because the firewall has no list of known contacts.
 - More agents, more kinds of attacks, and attacks written by people outside the project.
 - A shared message channel, so that several servers can run behind one dashboard.
 

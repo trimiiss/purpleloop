@@ -7,7 +7,7 @@ The dashboard also works alone. Without `NEXT_PUBLIC_API_URL`, or when the backe
 To record it again with real models, run this in `backend/`. It works in a throwaway database, calls the models in `.env` and costs money:
 
 ```bash
-uv run python -m app.cli record-demo --attacks email-01-act --mutate multi-04
+uv run python -m app.cli record-demo --attacks authority-02-act email-01 --mutate multi-04
 ```
 
 ## 1. Database

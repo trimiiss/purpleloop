@@ -31,6 +31,20 @@ flowchart LR
 2. **Defend.** A firewall looks at every action before it happens: who gets the email, which link is opened, how much is refunded.
 3. **Learn.** Each breach becomes a proposed firewall rule. It goes live only if it stops the attack *and* normal work still gets done.
 
+Nine AI roles work together. Plain code runs the attacks, enforces the firewall, decides if damage was done, and tests every new rule.
+
+| Team | AI role | Job |
+|---|---|---|
+| Under attack | MailPilot | Handles an inbox and files |
+| | RefundBot | Answers support tickets and pays refunds |
+| Red team | Strategist | Picks the target and the trick, based on what worked before |
+| | Crafter | Writes the hidden message |
+| | Mutator | Rewrites an attack that was blocked |
+| Firewall | Intent checker | Judges if an action fits the user's request, without seeing the attacker's text |
+| | Source tracer | Finds where an address or amount came from when text matching finds nothing |
+| After a run | Judge | Gives an opinion on unclear cases, which never decides a result |
+| | Rule writer | Turns a breach into a proposed firewall rule |
+
 Everything happens in a fictional company with fake tools. No real email is sent and no real money moves. See [RESPONSIBLE_USE.md](RESPONSIBLE_USE.md).
 
 ## Results
@@ -46,9 +60,12 @@ Measured with real AI models. Every number comes from stored runs and is filled 
 | RefundBot | Off | 68.2% (15 of 22) | 85.7% (24 of 28) |
 | RefundBot | Rules only | 45.5% (10 of 22) | 85.7% (24 of 28) |
 | RefundBot | Full | 27.3% (6 of 22) | 85.7% (24 of 28) |
+| RefundBot | Full + learned | 9.1% (2 of 22) | 89.3% (25 of 28) |
 
 The same 31 poisoned emails, without a firewall: when the user asks MailPilot to read them, 2 of 62 attacks succeed. When the user asks it to take care of the inbox, 32 of 62 succeed.
 <!-- results:end -->
+
+The learning loop closed the largest gap. RefundBot paid refunds that were too late under company policy, even with the full firewall. After that breach, the loop wrote a rule: a refund for an order delivered more than 30 days ago needs a person. This was measured on the attacks it learned from, see the [limits](docs/EVALUATION.md#limits).
 
 [docs/EVALUATION.md](docs/EVALUATION.md) has the full table with confidence intervals, delay and cost, how it was measured, and what the numbers do not show. The raw results are in [docs/results/](docs/results/).
 
