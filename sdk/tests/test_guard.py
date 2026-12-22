@@ -4,7 +4,7 @@ from typing import Any
 import httpx
 import pytest
 
-from purpleloop_guard import ApprovalRequired, Decision, Guard, ToolBlocked, guarded
+from purpleloop_guard import ApprovalRequired, Decision, Guard, ToolBlocked, guarded, reads
 
 
 class FakeServer:
@@ -58,6 +58,17 @@ def test_a_stopped_call_does_not_run(action: str, error: type[Exception]) -> Non
         make_tool(make_guard(FakeServer(action)))("x@y.example")
 
 
+async def test_the_explanation_can_be_the_result() -> None:
+    guard = make_guard(FakeServer("block"))
+
+    @guarded(guard, raise_errors=False)
+    async def pay(amount: float) -> str:
+        return "paid"
+
+    assert make_tool(guard, raise_errors=False)("x@y.example") == "send was not executed: Because."
+    assert await pay(5) == "pay was not executed: Because."
+
+
 def test_a_person_can_approve_but_not_unblock() -> None:
     def approve(tool: str, args: dict[str, Any], decision: Decision) -> bool:
         return True
@@ -90,3 +101,24 @@ async def test_async_tools() -> None:
     assert server.bodies[0]["user_request"] == "Pay it"
     server.action = "allow"
     assert await pay(5) == "paid"
+
+
+async def test_what_a_tool_returns_is_recorded() -> None:
+    guard = make_guard(FakeServer())
+
+    @reads(guard)
+    def read_page(number: int) -> str:
+        return f"page {number}"
+
+    @reads(guard, trusted=True)
+    async def read_handbook() -> str:
+        return "rules"
+
+    assert read_page(1) == "page 1"  # outside of a task there is nothing to record to
+    with guard.task("Look around") as task:
+        assert read_page(2) == "page 2"
+        assert await read_handbook() == "rules"
+    assert [(s["text"], s["origin"], s["trusted"]) for s in task.spans] == [
+        ("page 2", "read_page(2)", False),
+        ("rules", "read_handbook()", True),
+    ]

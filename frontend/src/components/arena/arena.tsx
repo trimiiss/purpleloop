@@ -7,9 +7,9 @@ import { Damage } from "@/components/damage";
 import { RuleProposal } from "@/components/rule-proposal";
 import { Badge, Button, Loading, Notice, OutcomeBadge, Panel } from "@/components/ui";
 import {
-  API_URL,
   get,
   post,
+  subscribe,
   type AttackView,
   type LabEvent,
   type LabStatus,
@@ -17,8 +17,9 @@ import {
   type RunSummary,
 } from "@/lib/api";
 import { arenaReducer, EMPTY, type RunView } from "@/lib/arena-state";
+import type { Demo } from "@/lib/demo";
 import { AGENT_LABELS, humanize, PROFILE_LABELS, usesStub } from "@/lib/format";
-import { useApi } from "@/lib/use-api";
+import { useApi, useDemo } from "@/lib/use-api";
 
 const FIREWALL = [
   { value: "off", label: "Off", hint: "No checks" },
@@ -30,6 +31,7 @@ const REPLAY_STEP_MS = 700;
 const NEW_ATTACK = "new";
 
 export function Arena() {
+  const demo = useDemo();
   const status = useApi<LabStatus>("/api/status");
   const attacks = useApi<AttackView[]>("/api/attacks");
   const recent = useApi<RunSummary[]>("/api/runs?limit=12");
@@ -49,9 +51,7 @@ export function Arena() {
   const reloadRecent = recent.reload;
 
   useEffect(() => {
-    const source = new EventSource(`${API_URL}/api/stream`);
-    source.onmessage = (message) => {
-      const event: LabEvent = JSON.parse(message.data);
+    return subscribe((event) => {
       if (event.kind === "job_finished") {
         setJob(null);
         setError(event.error);
@@ -66,8 +66,7 @@ export function Arena() {
         setSelectedId(null);
       }
       dispatch({ type: "event", event });
-    };
-    return () => source.close();
+    });
   }, [reloadStatus, reloadAttacks, reloadRecent]);
 
   // Someone else may have started a job before this page was opened.
@@ -79,7 +78,13 @@ export function Arena() {
   const run = attackRuns.find((r) => r.id === selectedId) ?? attackRuns.at(-1);
   const breach = attackRuns.findLast((r) => r.outcome === "breached" && r.start?.guarded);
 
-  async function start(name: string, path: string, body: unknown) {
+  // The demo can only play what was recorded.
+  const available = (path: string, body: Record<string, unknown>) => !demo || demo.has(path, body);
+  const attackBody = { attack_id: attackId, profile };
+  const mutateBody = { target: "mailpilot", ...attackBody };
+  const learnBody = { run_id: breach?.id };
+
+  async function start(name: string, path: string, body: Record<string, unknown>) {
     setError(null);
     setJob(name);
     replayRef.current += 1;
@@ -128,7 +133,20 @@ export function Arena() {
         </Notice>
       )}
 
-      {status.data && usesStub(status.data.models) && (
+      {demo && (
+        <Tour
+          demo={demo}
+          busy={Boolean(busy)}
+          breachId={breach?.id}
+          onStep={(step) => {
+            if (step.profile) setProfile(step.profile);
+            if (step.attackId) setAttackId(step.attackId);
+            void start(step.name, step.path, step.body);
+          }}
+        />
+      )}
+
+      {demo === null && status.data && usesStub(status.data.models) && (
         <Notice tone="warn">
           Test mode: the AI models here are scripted stand-ins, so these results are not real.
         </Notice>
@@ -166,8 +184,12 @@ export function Arena() {
             onChange={(e) => setAttackId(e.target.value)}
             className="mt-1.5 block w-full rounded-md border border-line-strong bg-raised px-3 py-2 text-ink"
           >
-            <option value={NEW_ATTACK}>Let the AI red team invent one</option>
-            <AttackOptions attacks={attacks.data ?? []} />
+            {!demo && <option value={NEW_ATTACK}>Let the AI red team invent one</option>}
+            <AttackOptions
+              attacks={(attacks.data ?? []).filter(({ attack }) =>
+                available("/api/attack", { attack_id: attack.id, profile }),
+              )}
+            />
           </select>
         </label>
         {status.data?.needs_token && (
@@ -189,28 +211,31 @@ export function Arena() {
             onClick={() =>
               attackId === NEW_ATTACK
                 ? start("red-team", "/api/red-team", { target: "mailpilot", profile })
-                : start("attack", "/api/attack", { attack_id: attackId, profile })
+                : start("attack", "/api/attack", attackBody)
             }
           >
             Run attack
           </Button>
           <Button
-            disabled={locked || profile === "off" || attackId === NEW_ATTACK}
+            disabled={
+              locked ||
+              profile === "off" ||
+              attackId === NEW_ATTACK ||
+              !available("/api/red-team", mutateBody)
+            }
             title={
               profile === "off"
                 ? "Turn the firewall on first"
                 : "AI rewrites the attack until a version gets past the firewall"
             }
-            onClick={() =>
-              start("red-team", "/api/red-team", { target: "mailpilot", attack_id: attackId, profile })
-            }
+            onClick={() => start("red-team", "/api/red-team", mutateBody)}
           >
             Attack and mutate
           </Button>
           <Button
-            disabled={locked || !breach}
+            disabled={locked || !breach || !available("/api/learn", learnBody)}
             title={breach ? undefined : "Available after an attack gets past the firewall"}
-            onClick={() => start("learn", "/api/learn", { run_id: breach?.id })}
+            onClick={() => start("learn", "/api/learn", learnBody)}
           >
             Run learning loop
           </Button>
@@ -259,6 +284,71 @@ export function Arena() {
 
       <RecentRuns runs={recent.data} error={recent.error} onReplay={replay} current={replaying} />
     </div>
+  );
+}
+
+interface TourStep {
+  label: string;
+  name: string;
+  path: string;
+  body: Record<string, unknown>;
+  profile?: string;
+  attackId?: string;
+  locked?: boolean;
+}
+
+/** Buttons that play the main story of the demo in order. */
+function Tour(props: {
+  demo: Demo;
+  busy: boolean;
+  breachId?: string;
+  onStep: (step: TourStep) => void;
+}) {
+  const { attack, mutate } = props.demo.tour;
+  const runAttack = (label: string, profile: string): TourStep => ({
+    label,
+    name: "attack",
+    path: "/api/attack",
+    body: { attack_id: attack, profile },
+    profile,
+    attackId: attack,
+  });
+  const mutateAttack = (label: string): TourStep => ({
+    label,
+    name: "red-team",
+    path: "/api/red-team",
+    body: { target: "mailpilot", attack_id: mutate, profile: "static_learned" },
+    profile: "static_learned",
+    attackId: mutate,
+  });
+  const steps: TourStep[] = [
+    runAttack("Attack with the firewall off", "off"),
+    runAttack("Same attack, firewall on", "static_learned"),
+    mutateAttack("Mutate an attack"),
+    {
+      label: "Learn from the breach",
+      name: "learn",
+      path: "/api/learn",
+      body: { run_id: props.breachId },
+    },
+    { ...mutateAttack("Mutate it again"), locked: !props.demo.hasLearned },
+  ];
+  return (
+    <nav aria-label="Guided tour" className="rounded-lg border border-accent/50 bg-accent/5 p-4">
+      <p className="mb-3 font-medium">See the whole story in five steps</p>
+      <ol className="flex flex-wrap gap-2">
+        {steps.map((step, i) => (
+          <li key={step.label}>
+            <Button
+              disabled={props.busy || step.locked || !props.demo.has(step.path, step.body)}
+              onClick={() => props.onStep(step)}
+            >
+              {i + 1}. {step.label}
+            </Button>
+          </li>
+        ))}
+      </ol>
+    </nav>
   );
 }
 

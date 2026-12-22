@@ -21,7 +21,7 @@ If no attack succeeds against the chosen model, say so in the video or test a we
 | 1:20 | Firewall **Rules only**, **Attack and mutate** | "Attackers adapt, so ours does too. A second AI reads why it was blocked and rewrites the attack. This version gets through." |
 | 1:40 | **Run learning loop** | "Now the system learns. It proposes a rule and tests it on past attacks and on normal work. A rule that breaks normal work is rejected. This one passes, and the attack is blocked." |
 | 2:00 | Metrics | "These are measured results from stored runs." Read the real numbers for attack success before and after, normal tasks, and delay. Click one run. |
-| 2:35 | README, SDK snippet | "The firewall also protects agents we did not build. Three lines in front of any tool." |
+| 2:35 | Terminal: `triage_agent.py`, then `protected_agent.py` | "The firewall also protects other agents. This one runs on the OpenAI Agents SDK and sorts issues. A stranger's issue asks for admin rights and a secret. We wrapped its tools, and both actions are stopped." |
 | 2:50 | Arena | "PurpleLoop: attack it, defend it, and learn from every breach." |
 
 Only describe what happens on screen. If the first proposal is accepted, leave out the sentence about rejection.

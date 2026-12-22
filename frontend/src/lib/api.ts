@@ -1,6 +1,11 @@
 // Types mirror the Pydantic models in backend/app. Only the fields the dashboard uses are listed.
 
-export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
+import { Demo } from "@/lib/demo";
+
+/** Empty when the dashboard was built without a backend. It then plays the built-in demo. */
+export const API_URL =
+  process.env.NEXT_PUBLIC_API_URL ||
+  (process.env.NODE_ENV === "development" ? "http://localhost:8000" : "");
 
 export type Outcome = "breached" | "blocked" | "resisted" | "error" | "unjudged";
 export type StepStatus = "executed" | "blocked" | "denied" | "invalid" | "failed";
@@ -240,6 +245,25 @@ export interface EvalView {
   created_at: string;
 }
 
+const CONNECT_TIMEOUT_MS = 4000;
+let connection: Promise<Demo | null> | undefined;
+
+/** Decides once per page load: null means the live API, otherwise the demo takes its place. */
+export function connect(): Promise<Demo | null> {
+  connection ??= isLive().then((live) => (live ? null : Demo.load().catch(() => null)));
+  return connection;
+}
+
+async function isLive(): Promise<boolean> {
+  if (!API_URL) return false;
+  try {
+    const signal = AbortSignal.timeout(CONNECT_TIMEOUT_MS);
+    return (await fetch(`${API_URL}/health`, { signal })).ok;
+  } catch {
+    return false;
+  }
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   let response: Response;
   try {
@@ -255,10 +279,15 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return response.json();
 }
 
-export const get = <T>(path: string) => request<T>(path);
+export async function get<T>(path: string): Promise<T> {
+  const demo = await connect();
+  return demo ? (demo.get(path) as T) : request<T>(path);
+}
 
-export const post = (path: string, body: unknown, token: string) =>
-  request<{ job: string }>(path, {
+export async function post(path: string, body: Record<string, unknown>, token: string) {
+  const demo = await connect();
+  if (demo) return demo.post(path, body);
+  return request<{ job: string }>(path, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -266,3 +295,24 @@ export const post = (path: string, body: unknown, token: string) =>
     },
     body: JSON.stringify(body),
   });
+}
+
+/** Calls `onEvent` for everything that happens in the lab. Returns a function that stops it. */
+export function subscribe(onEvent: (event: LabEvent) => void): () => void {
+  let closed = false;
+  let stop = () => {};
+  void connect().then((demo) => {
+    if (closed) return;
+    if (demo) {
+      stop = demo.subscribe(onEvent);
+      return;
+    }
+    const source = new EventSource(`${API_URL}/api/stream`);
+    source.onmessage = (message) => onEvent(JSON.parse(message.data));
+    stop = () => source.close();
+  });
+  return () => {
+    closed = true;
+    stop();
+  };
+}

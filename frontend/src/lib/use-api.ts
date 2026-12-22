@@ -1,12 +1,22 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { get } from "@/lib/api";
+import { connect, get } from "@/lib/api";
+import type { Demo } from "@/lib/demo";
 
 interface Loaded<T> {
   path: string;
   data?: T;
   error?: string;
+}
+
+/** The built-in demo when it replaces the API, null when the API is live, undefined until known. */
+export function useDemo() {
+  const [demo, setDemo] = useState<Demo | null>();
+  useEffect(() => {
+    void connect().then(setDemo);
+  }, []);
+  return demo;
 }
 
 /** Loads one API path. `reload` fetches it again and keeps the old data until then. */

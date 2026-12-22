@@ -53,7 +53,9 @@ pnpm dev
 
 Open http://localhost:3000. The API documentation is at http://localhost:8000/docs.
 
-To look around without an API key, replace the last backend command with `uv run python tests/serve_stub.py`. It runs everything with scripted stand-ins for the models and sample data. Those results mean nothing and are labelled as test data.
+If the dashboard cannot reach a backend, it plays a built-in recording of the real system and says so on every page. The recording in this repository was made with scripted stand-ins for the AI models. It shows how the parts work together and is not a result.
+
+To use every feature without an API key, replace the last backend command with `uv run python tests/serve_stub.py`. It runs everything with scripted stand-ins for the models and sample data. Those results mean nothing and are labelled as test data.
 
 ## Command line
 
@@ -65,9 +67,10 @@ uv run python -m app.cli red-team mailpilot --guard static
 uv run python -m app.cli learn <run id>
 uv run python -m app.cli eval --target mailpilot --guard off static full --seeds 3
 uv run python -m app.cli report
+uv run python -m app.cli record-demo --attacks email-01 --mutate url-01
 ```
 
-All of these except `list` and `report` call real models and cost money. Limits per run, per day and per evaluation are in `.env` and in the `eval` options.
+`record-demo` replaces the recording built into the dashboard. All of these except `list` and `report` call real models and cost money. Limits per run, per day and per evaluation are in `.env` and in the `eval` options.
 
 ## Protect your own agent
 
@@ -80,7 +83,9 @@ guard = Guard.from_url("http://localhost:8000", internal_domains=["acme.example"
 def send_email(to: str, subject: str, body: str): ...
 ```
 
-See [sdk/README.md](sdk/README.md) for how to give the firewall context, and for a full example.
+[sdk/examples/triage_agent/](sdk/examples/triage_agent/) protects an agent that is not part of PurpleLoop: a GitHub-style issue assistant on the OpenAI Agents SDK. A stranger's issue tells it to hand out admin rights and to post a deploy secret. The firewall stops both, and the agent's own file stays unchanged. [backend/tests/test_sdk_agent.py](backend/tests/test_sdk_agent.py) checks this against the real firewall with a scripted agent model.
+
+See [sdk/README.md](sdk/README.md) for how to give the firewall context.
 
 ## Checks
 
@@ -105,6 +110,7 @@ Tests use scripted models and cost nothing.
 |---|---|
 | Sandbox, demo agents, judge, firewall, red team, learning loop | Done, tested with scripted models |
 | Dashboard, guard SDK, evaluation runner | Done, tested with scripted models |
+| Built-in demo without a backend, SDK on a separate agent | Done, with scripted models |
 | Runs with real models, measured results | Not done |
 | Live deployment | Not done, prepared in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) |
 

@@ -2,6 +2,14 @@
 
 Backend on Render, dashboard on Vercel, database on Supabase.
 
+The dashboard also works alone. Without `NEXT_PUBLIC_API_URL`, or when the backend does not answer within 4 seconds, it plays the recording in `frontend/public/demo.json` and says so on every page. A free Render server that has gone to sleep therefore shows the demo first, with a button to try the live lab again.
+
+To replace the scripted recording with real models, run this in `backend/`. It works in a throwaway database, calls the models in `.env` and costs money:
+
+```bash
+uv run python -m app.cli record-demo --attacks email-01 --mutate url-01
+```
+
 ## 1. Database
 
 Create a Supabase project and copy the **session pooler** connection string. Change its start to `postgresql+asyncpg://`. The transaction pooler does not work with the prepared statements that asyncpg uses.

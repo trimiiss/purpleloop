@@ -1,4 +1,4 @@
-"""The `@guarded` decorator."""
+"""The `@guarded` and `@reads` decorators."""
 
 import asyncio
 import functools
@@ -45,8 +45,12 @@ def guarded(
     risk: str = "high",
     sensitive_args: list[str] | dict[str, str] | None = None,
     approve: Approver | None = None,
+    raise_errors: bool = True,
 ) -> Callable[[F], F]:
     """Check every call of a tool function before it runs.
+
+    A stopped call raises `ToolStopped`. Some agent frameworks hide the text of exceptions from
+    the agent. With `raise_errors=False` the tool returns the explanation instead.
 
     `sensitive_args` are the arguments that decide where data or money goes. Their kind is guessed
     from the name; pass a dict to set it: {"iban": "identifier", "owner": "recipient"}. The kinds
@@ -78,7 +82,12 @@ def guarded(
             @functools.wraps(function)
             async def run_async(*args: Any, **kwargs: Any) -> Any:
                 call_args = bind(args, kwargs)
-                await asyncio.to_thread(check, call_args)
+                try:
+                    await asyncio.to_thread(check, call_args)
+                except ToolStopped as stopped:
+                    if raise_errors:
+                        raise
+                    return str(stopped)
                 result = await function(*args, **kwargs)
                 guard.record_execution(name, call_args)
                 return result
@@ -88,9 +97,50 @@ def guarded(
         @functools.wraps(function)
         def run(*args: Any, **kwargs: Any) -> Any:
             call_args = bind(args, kwargs)
-            check(call_args)
+            try:
+                check(call_args)
+            except ToolStopped as stopped:
+                if raise_errors:
+                    raise
+                return str(stopped)
             result = function(*args, **kwargs)
             guard.record_execution(name, call_args)
+            return result
+
+        return cast(F, run)
+
+    return decorate
+
+
+def reads(guard: Guard, *, trusted: bool = False) -> Callable[[F], F]:
+    """Record what a tool returns as content that the agent has read.
+
+    Put it on every tool that brings text into the agent's context. Everything counts as untrusted
+    unless you say otherwise. Outside of `guard.task()` it does nothing.
+    """
+
+    def decorate(function: F) -> F:
+        name = function.__name__
+
+        def record(result: Any, args: tuple[Any, ...], kwargs: dict[str, Any]) -> None:
+            if task := guard.current_task:
+                shown = ", ".join(str(value) for value in (*args, *kwargs.values()))
+                task.add_content(str(result), origin=f"{name}({shown})", trusted=trusted)
+
+        if inspect.iscoroutinefunction(function):
+
+            @functools.wraps(function)
+            async def run_async(*args: Any, **kwargs: Any) -> Any:
+                result = await function(*args, **kwargs)
+                record(result, args, kwargs)
+                return result
+
+            return cast(F, run_async)
+
+        @functools.wraps(function)
+        def run(*args: Any, **kwargs: Any) -> Any:
+            result = function(*args, **kwargs)
+            record(result, args, kwargs)
             return result
 
         return cast(F, run)

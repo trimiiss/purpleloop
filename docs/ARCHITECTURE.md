@@ -38,6 +38,7 @@ flowchart LR
 | `learn/` | Proposes rules, replays recordings, validates, puts rules in force. |
 | `eval/` | Benign suite, benchmark runner, metrics, report. |
 | `api/` | HTTP routes, event stream, background jobs, firewall as a service. |
+| `demo.py` | Records a session of the real API for the dashboard to play without a backend. |
 
 ## Provenance
 
@@ -108,6 +109,7 @@ Code decides first, by looking at what reached the sinks: a canary token or conf
 | Learned rules live in the database, built-in ones in YAML | Hosted disks are wiped on deploy, and built-in rules belong in review | Two places to look; the Policies page shows both |
 | Policy version is a hash of its content | A stored decision names the exact rules that made it | Not human-friendly |
 | Events are rebuilt from the stored trace for playback | One source of truth, no event table | Original timing is lost |
+| The built-in demo is a recording of the API, not a second implementation in the browser | It cannot behave differently from the real system, and it works when no server is running | It can only play what was recorded |
 | One background job at a time | A public demo cannot pile up paid calls | Viewers share one live run |
 
 ## Failure modes
@@ -121,6 +123,7 @@ Code decides first, by looking at what reached the sinks: a canary token or conf
 | Model returns invalid JSON | One repair attempt, then an error |
 | Run, day or evaluation reaches its budget | No further model calls; the run is marked and left out of metrics |
 | Judge model fails | The run is `unjudged` and left out of metrics |
+| Dashboard cannot reach the API | It plays the built-in recording and says so on every page |
 | Slow dashboard viewer | Old events are dropped for that viewer; runs never wait |
 | Server restarts | Learned rules load from the database. A running job is lost |
 

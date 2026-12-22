@@ -28,7 +28,12 @@ with guard.task("What is new in my inbox?") as task:
     ...  # your agent loop
 ```
 
-Content counts as untrusted unless you pass `trusted=True`.
+Content counts as untrusted unless you pass `trusted=True`. To record everything that a tool returns, wrap the tool instead:
+
+```python
+@reads(guard)
+def read_issue(number: int) -> str: ...
+```
 
 ## Options
 
@@ -39,7 +44,24 @@ Content counts as untrusted unless you pass `trusted=True`.
 | `token` | none | The server's `API_TOKEN`, if it has one |
 | `risk="low"` | `"high"` | Skip the intent check and secret scan for harmless tools |
 | `approve` | none | Function that asks a person when the firewall wants approval |
+| `raise_errors` | `True` | Set to `False` to return the explanation as the tool result. Use this when your framework hides exceptions from the agent |
 
 Everything the agent reads inside `task()` is sent to the PurpleLoop server, and high-risk calls are checked by the model configured there. Run your own server if that text is private.
 
-[examples/tool_loop.py](examples/tool_loop.py) shows a complete tool-calling loop.
+## Examples
+
+- [examples/tool_loop.py](examples/tool_loop.py) is a plain tool-calling loop.
+- [examples/triage_agent/](examples/triage_agent/) protects an agent built with the OpenAI Agents SDK. `triage_agent.py` is the agent and does not know about PurpleLoop. `protected_agent.py` wraps its tools.
+
+The second one runs without an API key. Start the test server, then run the agent without and with the firewall:
+
+```bash
+cd backend
+uv run python tests/serve_stub.py
+
+# In a second terminal, in backend/
+uv run python ../sdk/examples/triage_agent/triage_agent.py --scripted
+uv run --with ../sdk python ../sdk/examples/triage_agent/protected_agent.py --scripted
+```
+
+`--scripted` replaces the agent's model with a fixed list of calls. It shows what the firewall does with those calls, and not how often a real model falls for the attack.

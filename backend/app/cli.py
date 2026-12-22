@@ -6,6 +6,7 @@ python -m app.cli red-team mailpilot --guard static
 python -m app.cli learn <run id>
 python -m app.cli eval --target mailpilot --guard off static full --seeds 3
 python -m app.cli report
+python -m app.cli record-demo --attacks email-01 --mutate url-01
 
 Everything except `list` and `report` calls the models set in .env and costs money. Budgets limit
 the cost of each run, and `eval` has a limit of its own.
@@ -20,6 +21,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 from app.config import export_env_file, get_settings
 from app.db.repositories import Repository
 from app.db.session import get_engine
+from app.demo import RecordingError, record_to_file
 from app.eval.report import update_docs
 from app.eval.runner import EvalIncompleteError, export_eval, run_eval
 from app.lab import PROFILES, Lab
@@ -123,6 +125,11 @@ def _parser() -> argparse.ArgumentParser:
     evaluate.add_argument("--max-cost-usd", type=float, default=5, help="for the whole command")
     evaluate.add_argument("--concurrency", type=int, default=4)
     evaluate.add_argument("--limit", type=int, help="only the first N attacks and N tasks")
+
+    demo = commands.add_parser("record-demo", help="record the demo built into the dashboard")
+    ids = sorted(load_library())
+    demo.add_argument("--attacks", choices=ids, metavar="attack_id", nargs="+", required=True)
+    demo.add_argument("--mutate", choices=ids, metavar="attack_id", required=True)
     return parser
 
 
@@ -141,8 +148,11 @@ def main() -> None:
     logging.basicConfig(level=logging.WARNING)
     export_env_file()
     try:
-        asyncio.run(_run(args))
-    except (LLMError, LearningError, EvalIncompleteError) as error:
+        if args.command == "record-demo":
+            print(f"written to {record_to_file(args.attacks, args.mutate)}")
+        else:
+            asyncio.run(_run(args))
+    except (LLMError, LearningError, EvalIncompleteError, RecordingError) as error:
         raise SystemExit(f"Error: {error}") from error
 
 

@@ -16,7 +16,7 @@ Direct dependencies and adapted material. Update this file whenever a dependency
 | asyncpg | Apache-2.0 | Postgres driver |
 | pytest | MIT | Tests |
 | pytest-asyncio | Apache-2.0 | Async tests |
-| HTTPX | BSD-3-Clause | API tests |
+| HTTPX | BSD-3-Clause | API tests, recording the demo |
 | Ruff | MIT | Linting and formatting |
 | mypy | MIT | Type checking |
 
@@ -28,7 +28,8 @@ The backend also uses PyYAML (MIT) for policies and attacks, and python-dotenv (
 |---|---|---|
 | HTTPX | BSD-3-Clause | Calls to the firewall |
 | Hatchling | MIT | Packaging |
-| anthropic | MIT | Only in the example |
+| anthropic | MIT | Only in the tool-loop example |
+| openai-agents, openai | MIT, Apache-2.0 | Only in the triage example and its test |
 
 ## Frontend
 
