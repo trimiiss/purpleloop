@@ -55,6 +55,7 @@ async def test_structured_output_is_repaired_once() -> None:
     answer = await make_llm(model).structured("system", "user", Answer, budget())
     assert answer.number == 7
     assert "not valid" in model.prompt()
+    assert [request.json_mode for request in model.requests] == [False, True]
 
 
 async def test_structured_output_fails_after_one_repair() -> None:
@@ -80,4 +81,4 @@ async def test_unknown_price_is_reported_and_not_counted_as_free() -> None:
 
 def test_missing_model_name_is_explained() -> None:
     with pytest.raises(LLMError, match="MODEL_GUARD"):
-        LLM("guard", "")
+        LLM("guard", "", ScriptedModel())

@@ -11,6 +11,7 @@ from app.guard.guard import Guard, GuardLevel, GuardMode
 from app.guard.policy import PolicySource, PolicyStore
 from app.judge.judge import Judge
 from app.llm import LLM, Budget, Transport
+from app.providers import call_model
 from app.red.executor import Executor
 from app.targets.registry import TOOLSETS, build_target
 
@@ -43,7 +44,7 @@ class Lab:
         self.bus = EventBus()
         self.base_policy = PolicyStore()
         self.live_policy = PolicyStore()  # also has the learned rules, once they are loaded
-        self._transport = transport
+        self._transport = transport or call_model
         self._day: tuple[date, Budget] | None = None
 
     async def load_learned_rules(self) -> None:

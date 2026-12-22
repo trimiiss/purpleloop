@@ -9,14 +9,14 @@ Direct dependencies and adapted material. Update this file whenever a dependency
 | FastAPI | MIT | HTTP API |
 | Uvicorn | BSD-3-Clause | Web server |
 | Pydantic, pydantic-settings | MIT | Typed models and configuration |
-| LiteLLM | MIT | Access to different LLM providers |
+| LiteLLM | MIT | Access to LLM providers other than OpenAI, model prices |
 | SQLAlchemy | MIT | Database access |
 | Alembic | MIT | Database migrations |
 | aiosqlite | MIT | SQLite driver |
 | asyncpg | Apache-2.0 | Postgres driver |
 | pytest | MIT | Tests |
 | pytest-asyncio | Apache-2.0 | Async tests |
-| HTTPX | BSD-3-Clause | API tests, recording the demo |
+| HTTPX | BSD-3-Clause | Calls to OpenAI, API tests, recording the demo |
 | Ruff | MIT | Linting and formatting |
 | mypy | MIT | Type checking |
 

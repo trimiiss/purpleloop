@@ -14,6 +14,7 @@ from app.db.repositories import Repository
 from app.db.session import get_engine
 from app.lab import Lab
 from app.llm import Transport
+from app.providers import prepare
 
 
 def create_app(transport: Transport | None = None) -> FastAPI:
@@ -28,6 +29,8 @@ def create_app(transport: Transport | None = None) -> FastAPI:
         await lab.load_learned_rules()
         app.state.lab = lab
         app.state.jobs = JobManager(lab.bus)
+        if transport is None:
+            prepare(lab.models.values())
         yield
         await app.state.jobs.stop()
         await get_engine().dispose()

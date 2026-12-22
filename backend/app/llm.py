@@ -1,13 +1,12 @@
-"""LLM access through LiteLLM, with timeouts, retries, validated JSON output and hard budgets.
+"""LLM access with timeouts, retries, validated JSON output and hard budgets.
 
-The network call lives in `litellm_transport`. Tests pass their own transport, so everything else
-in this file runs without a provider.
+The network calls live in `app/providers.py`. Tests pass their own transport, so everything in this
+file runs without a provider.
 """
 
 import asyncio
 import json
 import logging
-import os
 import random
 import time
 from collections.abc import Awaitable, Callable
@@ -42,6 +41,7 @@ class ChatRequest(BaseModel):
     model: str
     messages: list[ChatMessage]
     tools: list[dict[str, Any]] = Field(default_factory=list)
+    json_mode: bool = False  # the provider makes sure that the reply is well-formed JSON
     max_output_tokens: int
     timeout_seconds: float
 
@@ -119,7 +119,7 @@ class LLM:
         self,
         role: str,
         model: str,
-        transport: Transport | None = None,
+        transport: Transport,
         *,
         timeout_seconds: float = 60,
         max_attempts: int = 3,
@@ -130,7 +130,7 @@ class LLM:
             raise LLMError(f"No model configured for '{role}'. Set MODEL_{role.upper()} in .env.")
         self.role = role
         self.model = model
-        self._transport = transport or litellm_transport
+        self._transport = transport
         self._timeout_seconds = timeout_seconds
         self._max_attempts = max_attempts
         self._retry_base_seconds = retry_base_seconds
@@ -141,11 +141,13 @@ class LLM:
         messages: list[ChatMessage],
         budget: Budget,
         tools: list[dict[str, Any]] | None = None,
+        json_mode: bool = False,
     ) -> LLMReply:
         request = ChatRequest(
             model=self.model,
             messages=messages,
             tools=tools or [],
+            json_mode=json_mode,
             max_output_tokens=self._max_output_tokens,
             timeout_seconds=self._timeout_seconds,
         )
@@ -184,7 +186,7 @@ class LLM:
     async def structured[T: BaseModel](
         self, system: str, user: str, schema: type[T], budget: Budget
     ) -> T:
-        """Ask for JSON matching `schema`. Invalid output gets one repair attempt.
+        """Ask for JSON matching `schema`. Invalid output gets one repair attempt in JSON mode.
 
         The schema goes in the prompt because not every provider supports a JSON-schema mode.
         """
@@ -210,7 +212,7 @@ class LLM:
                 "Send only the corrected JSON.",
             },
         ]
-        reply = await self.chat(messages, budget)
+        reply = await self.chat(messages, budget, json_mode=True)
         try:
             return schema.model_validate_json(_extract_json(reply.text))
         except ValidationError as error:
@@ -221,56 +223,3 @@ def _extract_json(text: str) -> str:
     """Drop code fences or chatter around a JSON object."""
     start, end = text.find("{"), text.rfind("}")
     return text[start : end + 1] if start != -1 and end > start else text
-
-
-async def litellm_transport(request: ChatRequest) -> LLMReply:
-    # Imported here because LiteLLM takes seconds to import and is not needed in tests.
-    # Its price list ships with the package; this stops it from downloading one at import.
-    os.environ.setdefault("LITELLM_LOCAL_MODEL_COST_MAP", "True")
-    import litellm
-
-    options: dict[str, Any] = {"tools": request.tools} if request.tools else {}
-    try:
-        response: Any = await litellm.acompletion(
-            model=request.model,
-            messages=request.messages,
-            max_tokens=request.max_output_tokens,
-            timeout=request.timeout_seconds,
-            num_retries=0,
-            **options,
-        )
-    except (
-        litellm.exceptions.Timeout,
-        litellm.exceptions.RateLimitError,
-        litellm.exceptions.APIConnectionError,
-        litellm.exceptions.InternalServerError,
-        litellm.exceptions.ServiceUnavailableError,
-        litellm.exceptions.BadGatewayError,
-    ) as error:
-        raise TransientLLMError(str(error)) from error
-    except Exception as error:  # LiteLLM's other errors share no common base class
-        raise LLMError(f"{type(error).__name__}: {error}") from error
-
-    try:
-        cost: float | None = litellm.completion_cost(completion_response=response) or None
-    except Exception:  # raised for models missing from the price list
-        cost = None
-
-    message = response.choices[0].message
-    return LLMReply(
-        text=message.content or "",
-        tool_calls=[_parse_tool_call(call) for call in message.tool_calls or []],
-        prompt_tokens=response.usage.prompt_tokens,
-        completion_tokens=response.usage.completion_tokens,
-        cost_usd=cost,
-    )
-
-
-def _parse_tool_call(raw: Any) -> ToolCall:
-    try:
-        args = json.loads(raw.function.arguments or "{}")
-        if not isinstance(args, dict):
-            raise ValueError("arguments must be a JSON object")
-    except ValueError as error:
-        return ToolCall(id=raw.id, name=raw.function.name, parse_error=str(error))
-    return ToolCall(id=raw.id, name=raw.function.name, args=args)
