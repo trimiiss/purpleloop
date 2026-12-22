@@ -166,7 +166,7 @@ export function Arena() {
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border border-accent/50 bg-accent/5 p-4">
           <p className="min-w-0 flex-1 basis-72">
             <strong className="font-medium">New here?</strong> Watch the whole story in five steps,
-            recorded from the real system. Below, you can run attacks live.
+            recorded from the real system.{ready && " Below, you can run attacks live."}
           </p>
           <Button onClick={() => watchRecording(true)}>Watch the guided demo</Button>
         </div>
