@@ -9,7 +9,7 @@ async function snap(page: Page, name: string) {
 test("the demo story: breach, block, mutate, learn, block again", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
-  await page.goto("/");
+  await page.goto("/arena");
   const verdict = page.getByTestId("verdict");
   const attack = page.getByLabel("Attack", { exact: false }).locator("visible=true").first();
   const learn = page.getByRole("button", { name: "Run learning loop" });
@@ -46,7 +46,7 @@ test("the demo story: breach, block, mutate, learn, block again", async ({ page 
 });
 
 test("a recorded run can be played and inspected", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/arena");
   await page.getByRole("button", { name: /^Play run/ }).first().click();
   await expect(page.getByTestId("verdict")).toContainText("Recorded run", { timeout: 20_000 });
   await page.getByRole("link", { name: "Full trace" }).click();
@@ -56,7 +56,7 @@ test("a recorded run can be played and inspected", async ({ page }) => {
 });
 
 test("a visitor can watch the recorded demo and come back", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/arena");
   await page.getByRole("button", { name: "Watch the guided demo" }).click();
   await expect(page.getByText("Recorded demo.")).toBeVisible();
   await expect(page.getByText("cannot be reached")).toHaveCount(0);
@@ -84,7 +84,7 @@ test("the metrics and the library load", async ({ page }) => {
 
 test("pages fit a phone screen", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 800 });
-  for (const path of ["/", "/attacks", "/policies", "/metrics"]) {
+  for (const path of ["/", "/arena", "/attacks", "/policies", "/metrics"]) {
     await page.goto(path);
     await expect(page.getByText("Loading…")).toHaveCount(0);
     const overflow = await page.evaluate(

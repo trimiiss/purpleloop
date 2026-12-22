@@ -5,7 +5,7 @@
 [![CI](https://github.com/trimiiss/purpleloop/actions/workflows/ci.yml/badge.svg)](https://github.com/trimiiss/purpleloop/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-[**Open the live demo**](https://purpleloop-lake.vercel.app) | [Architecture](docs/ARCHITECTURE.md) | [Evaluation](docs/EVALUATION.md) | [Guard SDK](sdk/README.md)
+[**Website and demo**](https://purpleloop-lake.vercel.app) | [Architecture](docs/ARCHITECTURE.md) | [Evaluation](docs/EVALUATION.md) | [Guard SDK](sdk/README.md)
 
 ![The Arena: a poisoned email makes the agent send out a secret plan](docs/images/arena-breach.png)
 

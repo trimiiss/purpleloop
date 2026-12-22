@@ -1,23 +1,26 @@
 import type { Metadata } from "next";
+import { Bricolage_Grotesque } from "next/font/google";
+import Link from "next/link";
 import { Suspense } from "react";
-import { DemoBanner } from "@/components/demo-banner";
 import { ActiveNav, NavLinks } from "@/components/nav";
 import "./globals.css";
 
+const display = Bricolage_Grotesque({ subsets: ["latin"], variable: "--font-bricolage" });
+
 export const metadata: Metadata = {
   title: { default: "PurpleLoop", template: "%s | PurpleLoop" },
-  description: "An attack-and-defend lab for AI agents.",
+  description: "Attack your AI agent, defend it, and learn from every breach.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en">
+    <html lang="en" className={display.variable}>
       <body className="min-h-screen bg-page text-ink antialiased">
         <header className="border-b border-line bg-surface">
           <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3">
-            <span className="font-semibold">
+            <Link href="/" className="font-semibold">
               <span className="text-accent">Purple</span>Loop
-            </span>
+            </Link>
             <Suspense fallback={<NavLinks />}>
               <ActiveNav />
             </Suspense>
@@ -26,8 +29,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             </span>
           </div>
         </header>
-        <DemoBanner />
-        <main className="mx-auto max-w-7xl px-4 py-6">{children}</main>
+        {children}
       </body>
     </html>
   );

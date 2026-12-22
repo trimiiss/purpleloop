@@ -21,7 +21,7 @@ interface Job {
   events: LabEvent[];
 }
 
-interface Recording {
+export interface Recording {
   recorded_at: string;
   status: LabStatus;
   attacks: AttackView[];

@@ -144,8 +144,8 @@ export function Arena() {
       {status.error && <Notice tone="bad">{status.error}</Notice>}
       {status.data && !ready && (
         <Notice tone="warn">
-          Live runs are off because no AI model is configured on the server. You can still play
-          recorded runs below.
+          Live runs are off. {status.data.problem ?? "No AI model is configured on the server."} You
+          can still watch the guided demo and play recorded runs.
         </Notice>
       )}
 

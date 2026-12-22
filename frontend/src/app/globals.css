@@ -1,5 +1,9 @@
 @import "tailwindcss";
 
+@theme inline {
+  --font-display: var(--font-bricolage), ui-sans-serif, system-ui, sans-serif;
+}
+
 @theme {
   --color-page: #0b0c11;
   --color-surface: #12131a;
@@ -17,6 +21,10 @@
 
 :root {
   color-scheme: dark;
+}
+
+h1 {
+  font-family: var(--font-display);
 }
 
 :focus-visible {

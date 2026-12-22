@@ -10,11 +10,24 @@ async function snap(page: Page, name: string) {
   if (folder) await page.screenshot({ path: `${folder}/${name}.png`, fullPage: true });
 }
 
+test("the start page explains the project and opens the demo", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("take over your AI agent");
+  await expect(page.getByText("gets the secret plan")).toBeVisible();
+  await page.getByText("On", { exact: true }).click();
+  await expect(page.getByText("The firewall stops the action")).toBeVisible();
+  await expect(page.getByText("gets nothing")).toBeVisible();
+  await snap(page, "demo-0-home");
+  await page.getByRole("button", { name: "Watch the demo in 5 steps" }).click();
+  await expect(page).toHaveURL("/arena");
+  await expect(page.getByText("See the whole story in five steps")).toBeVisible();
+});
+
 test("the guided tour tells the whole story without a backend", async ({ page }) => {
   test.setTimeout(240_000);
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
-  await page.goto("/");
+  await page.goto("/arena");
   const verdict = page.getByTestId("verdict");
   const step = (name: string) => page.getByRole("button", { name });
   await expect(page.getByText("Recorded demo.")).toBeVisible();
@@ -53,7 +66,7 @@ test("the guided tour tells the whole story without a backend", async ({ page })
 });
 
 test("the other pages work without a backend", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/arena");
   await page.getByRole("button", { name: /^Play run/ }).first().click();
   await expect(page.getByTestId("verdict")).toContainText("Recorded run", { timeout: 30_000 });
   await page.getByRole("link", { name: "Full trace" }).click();
@@ -70,7 +83,7 @@ test("the other pages work without a backend", async ({ page }) => {
 
 test("the demo fits a phone screen", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 800 });
-  await page.goto("/");
+  await page.goto("/arena");
   await expect(page.getByText("Recorded demo.")).toBeVisible();
   await expect(page.getByText("Loading…")).toHaveCount(0);
   await snap(page, "demo-4-phone");

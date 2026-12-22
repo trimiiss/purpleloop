@@ -1,5 +1,8 @@
+import type { Metadata } from "next";
 import { Arena } from "@/components/arena/arena";
 
-export default function Home() {
+export const metadata: Metadata = { title: "Arena" };
+
+export default function ArenaPage() {
   return <Arena />;
 }

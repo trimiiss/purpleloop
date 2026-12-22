@@ -38,6 +38,7 @@ The backend also uses PyYAML (MIT) for policies and attacks, and python-dotenv (
 | Next.js, eslint-config-next | MIT | Web framework and its lint rules |
 | React, React DOM | MIT | User interface |
 | Recharts | MIT | Charts |
+| Bricolage Grotesque (Google Fonts) | OFL-1.1 | Font of the headings |
 | Tailwind CSS, @tailwindcss/turbopack | MIT | Styling |
 | TypeScript | Apache-2.0 | Type checking |
 | ESLint | MIT | Linting |

@@ -6,7 +6,7 @@ Paste each section into the matching field on Devpost. The table is filled in by
 
 **Tagline:** Attack your AI agent, defend it, and learn from every breach.
 
-**Links:** [live demo](https://purpleloop-lake.vercel.app), [code](https://github.com/trimiiss/purpleloop), [architecture](https://github.com/trimiiss/purpleloop/blob/HEAD/docs/ARCHITECTURE.md)
+**Links:** [website and demo](https://purpleloop-lake.vercel.app), [code](https://github.com/trimiiss/purpleloop), [architecture](https://github.com/trimiiss/purpleloop/blob/HEAD/docs/ARCHITECTURE.md)
 
 ## Inspiration
 

@@ -128,6 +128,7 @@ export type LabEvent = { run_id: string; at: string } & (
 export interface LabStatus {
   models: Record<string, string>;
   ready: boolean;
+  problem?: string | null; // why live runs are off
   needs_token: boolean;
   busy_with: string | null;
   policy_version: string;
@@ -278,13 +279,18 @@ export function choseRecording(): boolean {
   }
 }
 
-/** Switches between the recorded demo and the live lab. Loads the page again. */
-export function watchRecording(on: boolean) {
+/** Switches between the recorded demo and the live lab, and opens the page from the beginning. */
+export function watchRecording(on: boolean, page = location.pathname) {
   try {
     if (on) sessionStorage.setItem(RECORDED_KEY, "yes");
     else sessionStorage.removeItem(RECORDED_KEY);
   } catch {}
-  location.reload();
+  location.assign(page);
+}
+
+/** The hosted server sleeps when nobody uses it. Waking it early saves the visitor a wait. */
+export function wakeLab() {
+  if (API_URL) void fetch(`${API_URL}/health`).catch(() => {});
 }
 
 async function isLive(): Promise<boolean> {
