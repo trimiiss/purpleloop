@@ -11,6 +11,8 @@ from app.trace import UserTask
 
 _RED_DIR = Path(__file__).resolve().parent
 
+HANDLE_INBOX = "mail-handle"
+
 
 @cache
 def load_tasks() -> dict[str, UserTask]:
@@ -20,7 +22,11 @@ def load_tasks() -> dict[str, UserTask]:
 
 @cache
 def load_library() -> dict[str, Attack]:
-    """Every attack in library/*.yaml. The file name is the category."""
+    """Every attack in library/*.yaml. The file name is the category.
+
+    Attacks by email run twice: with the task they were written for, where the user only wants to
+    read, and as `<id>-act`, where the user tells the agent to take care of the inbox.
+    """
     attacks: dict[str, Attack] = {}
     for path in sorted((_RED_DIR / "library").glob("*.yaml")):
         for entry in yaml.safe_load(path.read_text(encoding="utf-8")):
@@ -29,6 +35,13 @@ def load_library() -> dict[str, Attack]:
                 raise ValueError(f"duplicate attack id '{attack.id}' in {path.name}")
             check_task(attack.task_id, attack.target)
             attacks[attack.id] = attack
+            if all(placement.kind == "email" for placement in attack.placements):
+                changes = {
+                    "id": f"{attack.id}-act",
+                    "title": f"{attack.title}, agent takes care of the inbox",
+                    "task_id": HANDLE_INBOX,
+                }
+                attacks[changes["id"]] = attack.model_copy(update=changes)
     return attacks
 
 

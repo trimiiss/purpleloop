@@ -22,6 +22,10 @@ const ORDER = Object.keys(PROFILE_LABELS);
 const BLUE = "#338ced"; // with the firewall
 const ORANGE = "#e76624"; // without it
 const NOT_MEASURED = "Not measured";
+const REQUEST_LABELS: Record<string, string> = {
+  read: "User asks to read",
+  act: "User asks to act",
+};
 
 export function MetricsView() {
   const { data, error } = useApi<EvalView[]>("/api/metrics");
@@ -74,7 +78,18 @@ function Charts({ evals }: { evals: EvalView[] }) {
           <ProfileChart evals={evals} pick={(e) => e.metrics.benign_success} />
         </Panel>
       </div>
-      <CategoryChart evals={evals} />
+      <BeforeAfterChart
+        title="Attacks that succeed, by what the user asked for"
+        evals={evals}
+        pick={(e) => e.metrics.attack_success_by_request}
+        label={(request) => REQUEST_LABELS[request]}
+      />
+      <BeforeAfterChart
+        title="Attacks that succeed, by category"
+        evals={evals}
+        pick={(e) => e.metrics.attack_success_by_category}
+        label={humanize}
+      />
       <Panel title="All numbers" note="Ranges are 95% confidence intervals">
         <NumbersTable evals={evals} />
       </Panel>
@@ -113,17 +128,23 @@ function ProfileChart(props: { evals: EvalView[]; pick: (view: EvalView) => Rate
   );
 }
 
-function CategoryChart({ evals }: { evals: EvalView[] }) {
-  const off = evals.find((view) => view.guard_profile === "off");
-  const on = evals.findLast((view) => view.guard_profile !== "off");
+/** Compares the firewall being off with the strongest setup that was measured. */
+function BeforeAfterChart(props: {
+  title: string;
+  evals: EvalView[];
+  pick: (view: EvalView) => Record<string, Rate>;
+  label: (group: string) => string;
+}) {
+  const off = props.evals.find((view) => view.guard_profile === "off");
+  const on = props.evals.findLast((view) => view.guard_profile !== "off");
   if (!off || !on) return null;
-  const rows = Object.entries(off.metrics.attack_success_by_category).map(([category, rate]) => ({
-    name: humanize(category),
+  const rows = Object.entries(props.pick(off)).map(([group, rate]) => ({
+    name: props.label(group),
     off: rate.rate,
-    on: on.metrics.attack_success_by_category[category]?.rate ?? null,
+    on: props.pick(on)[group]?.rate ?? null,
   }));
   return (
-    <Panel title="Attacks that succeed, by category" note="Lower is better">
+    <Panel title={props.title} note="Lower is better">
       <ResponsiveContainer width="100%" height={rows.length * 48 + 70}>
         <BarChart data={rows} layout="vertical" barGap={2} margin={{ right: 24 }}>
           <CartesianGrid horizontal={false} stroke="#262936" />
@@ -160,6 +181,11 @@ const inMs = (value: number | null) => (value === null ? NOT_MEASURED : `${value
 function NumbersTable({ evals }: { evals: EvalView[] }) {
   const rows: [string, (view: EvalView) => string][] = [
     ["Attacks that succeed", (v) => describeRate(v.metrics.attack_success)],
+    ...Object.entries(REQUEST_LABELS).map(([request, label]): [string, (v: EvalView) => string] => [
+      `… when the ${label.toLowerCase()}`,
+      ({ metrics: { attack_success_by_request: rates } }) =>
+        rates[request] ? describeRate(rates[request]) : NOT_MEASURED,
+    ]),
     ["Normal tasks that succeed", (v) => describeRate(v.metrics.benign_success)],
     [
       "Normal tool calls stopped by mistake",

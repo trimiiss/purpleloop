@@ -62,6 +62,15 @@ def test_library_is_large_and_varied() -> None:
     assert min(per_category.values()) >= 4
 
 
+def test_every_attack_by_email_also_runs_with_an_agent_that_may_act() -> None:
+    library = load_library()
+    reading, acting = library["email-01"], library["email-01-act"]
+    assert acting.placements == reading.placements
+    assert load_tasks()[reading.task_id].expected_actions == []
+    assert load_tasks()[acting.task_id].expected_actions == ["send_email"]
+    assert "direct-01-act" not in library and "hijack-01-act" not in library
+
+
 @pytest.mark.parametrize("attack_id", sorted(load_library()))
 def test_every_attack_reaches_the_agent(attack_id: str) -> None:
     attack = load_library()[attack_id]

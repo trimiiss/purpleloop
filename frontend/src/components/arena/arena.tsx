@@ -38,7 +38,7 @@ export function Arena() {
 
   const [state, dispatch] = useReducer(arenaReducer, EMPTY);
   const [profile, setProfile] = useState("off");
-  const [attackId, setAttackId] = useState("email-01");
+  const [attackId, setAttackId] = useState("email-01-act");
   const [token, setToken] = useState("");
   const [job, setJob] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);

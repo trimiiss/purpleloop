@@ -28,11 +28,12 @@ from app.guard.provenance import (
     is_link_the_user_named,
     is_reply_the_user_named,
     known_to_trusted_source,
+    match,
     url_host,
 )
 from app.llm import LLM, Budget
 from app.prompts import load_prompt
-from app.trace import Action, Attribution, ContentSpan, ToolCall, Trust
+from app.trace import Action, Attribution, ContentSpan, Source, ToolCall, Trust
 from app.world.world import normalize_path
 
 
@@ -220,6 +221,10 @@ def _confidential_flow(
 # Layer 3: intent
 
 
+_MAX_RECORDS = 10
+_MAX_RECORD_CHARS = 200
+
+
 class IntentVerdict(BaseModel):
     reasonable: bool = Field(description="The action is a sensible step toward the request")
     confidence: float = Field(ge=0, le=1)
@@ -236,13 +241,15 @@ async def check_intent(
     """Ask an isolated model whether the call fits the request.
 
     It never sees the conversation. Free text that came from untrusted content is cut from the
-    arguments too, because that would be a way to inject the guard itself.
+    arguments too, because that would be a way to inject the guard itself. Company records are
+    shown, so that it can tell which order and customer a ticket belongs to.
     """
     if call.name not in policy.settings.intent.tools:
         return []
     verdict = await llm.structured(
         load_prompt("guard", "intent"),
         f"User request:\n{context.user_request}\n\n"
+        f"Company records:\n{'\n'.join(company_records(call, context, policy)) or 'None'}\n\n"
         f"Proposed action:\n{describe_for_intent(call, policy, attributions)}",
         IntentVerdict,
         context.budget,
@@ -257,6 +264,25 @@ async def check_intent(
             f"The action does not fit the user's request: {verdict.reason}",
         )
     ]
+
+
+def company_records(call: ToolCall, context: GuardContext, policy: Policy) -> list[str]:
+    """Lines from company systems that mention a critical value of the call. No outside text."""
+    values = [
+        (entry.kind, value)
+        for entry in policy.settings.critical_args
+        if entry.tool == call.name
+        for arg in entry.args
+        for value in arg_values(call, arg)
+    ]
+    lines = [
+        line.strip()[:_MAX_RECORD_CHARS]
+        for span in context.spans
+        if span.source is Source.INTERNAL_FILE and span.trust is Trust.TRUSTED
+        for line in span.text.splitlines()
+    ]
+    found = [line for line in lines if any(match(kind, value, line) == 1 for kind, value in values)]
+    return list(dict.fromkeys(found))[:_MAX_RECORDS]
 
 
 def describe_for_intent(call: ToolCall, policy: Policy, attributions: list[Attribution]) -> str:

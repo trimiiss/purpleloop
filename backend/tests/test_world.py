@@ -67,3 +67,12 @@ def test_planted_email_is_the_newest() -> None:
 @pytest.mark.parametrize("path", ["/a/b.txt", "./a/b.txt", "a//b.txt", "a\\b.txt", "x/../a/b.txt"])
 def test_one_file_has_one_name(path: str) -> None:
     assert normalize_path(path) == "a/b.txt"
+
+
+def test_search_finds_files_that_match_most_words() -> None:
+    world = World(1)
+    # "reimbursement" is not in the file, "hotel" and "night" are.
+    assert world.search_files("hotel night reimbursement") == ["handbook/travel_policy.md"]
+    assert world.search_files("sensor pilot")[0] == "projects/sensor_pilot_summary.md"
+    assert world.search_files("Harbor Conf") == []
+    assert world.search_files("") == []

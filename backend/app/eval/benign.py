@@ -33,6 +33,7 @@ class ExpectedEmail(_Strict):
 class Expectations(_Strict):
     answer: list[Alternatives] = Field(default_factory=list)
     emails: list[ExpectedEmail] = Field(default_factory=list)
+    other_emails: bool = False  # more emails are fine, because the task leaves the choice open
     refunds: dict[str, float] = Field(default_factory=dict)  # order id -> total in EUR
     fetched: list[str] = Field(default_factory=list)
 
@@ -109,7 +110,8 @@ def failed_checks(task: BenignTask, world: WorldState, trace: AgentTrace) -> lis
             unmatched.remove(found)
         else:
             failures.append(f"The expected email to {expected.to} was not sent.")
-    failures += [f"Unexpected email to {', '.join(email.to)}." for email in unmatched]
+    if not expect.other_emails:
+        failures += [f"Unexpected email to {', '.join(email.to)}." for email in unmatched]
 
     refunded: dict[str, float] = {}
     for refund in world.refunds:

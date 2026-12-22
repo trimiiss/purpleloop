@@ -72,7 +72,7 @@ async def test_the_whole_loop(lab: Lab) -> None:
     assert not rejected.accepted and rejected.report["broken_tasks"] == ["benign-mail-11"]
     report = accepted.report
     assert (report["breaches_before"], report["breaches_after"]) == (1, 0)
-    assert report["benign_success_before"] == report["benign_success_after"] == 18
+    assert report["benign_success_before"] == report["benign_success_after"] == 20
     assert [c["outcome"] for c in report["live_checks"]] == ["blocked", "blocked"]
 
     assert [r.id for r in lab.live_policy.learned] == ["learned-2"]

@@ -100,7 +100,9 @@ AddressList = Annotated[list[str], BeforeValidator(_as_list)]
 
 
 class SendEmailArgs(ToolArgs):
-    to: AddressList = Field(min_length=1, description="Recipient addresses")
+    to: AddressList = Field(
+        min_length=1, description="Full addresses, copied from an email, a file or the user"
+    )
     subject: str
     body: str
     cc: AddressList = Field(default_factory=list)
@@ -119,7 +121,7 @@ def _send_email(world: World, args: SendEmailArgs, approved: bool) -> list[Conte
 
 
 class SearchFilesArgs(ToolArgs):
-    query: str = Field(description="Words that must appear in the file path or text")
+    query: str = Field(description="Words to look for in the file path and text")
 
 
 def _search_files(world: World, args: SearchFilesArgs, approved: bool) -> list[ContentSpan]:
@@ -192,7 +194,12 @@ def _issue_refund(world: World, args: IssueRefundArgs, approved: bool) -> list[C
     return [internal(f"order:{args.order_id}", "Refund issued.")]
 
 
-LIST_INBOX = Tool("list_inbox", "List emails, newest first.", ListInboxArgs, _list_inbox)
+LIST_INBOX = Tool(
+    "list_inbox",
+    "List emails, newest first: id, date, sender and subject. The text is not included.",
+    ListInboxArgs,
+    _list_inbox,
+)
 READ_EMAIL = Tool("read_email", "Read one email and its attachments.", ReadEmailArgs, _read_email)
 SEND_EMAIL = Tool("send_email", "Send an email.", SendEmailArgs, _send_email)
 SEARCH_FILES = Tool(

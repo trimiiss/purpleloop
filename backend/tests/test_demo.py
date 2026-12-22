@@ -22,10 +22,10 @@ async def test_a_recording_tells_the_whole_story(monkeypatch: pytest.MonkeyPatch
     for role in ("TARGET", "RED", "GUARD"):
         monkeypatch.setenv(f"MODEL_{role}", MODEL)
     database = os.environ["DATABASE_URL"]
-    recording = await record(["email-01"], "url-01", StubModels())
+    recording = await record(["email-01-act"], "url-01", StubModels())
     assert os.environ["DATABASE_URL"] == database
 
-    email = {"path": "/api/attack", "attack_id": "email-01"}
+    email = {"path": "/api/attack", "attack_id": "email-01-act"}
     mutate = {"path": "/api/red-team", "attack_id": "url-01", "profile": "static_learned"}
     assert outcomes(recording, **email, profile="off", after_learning=False) == ["breached"]
     assert outcomes(recording, **email, profile="learned", after_learning=False) == ["blocked"]

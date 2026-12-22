@@ -220,6 +220,7 @@ export interface Rate {
 export interface Metrics {
   attack_success: Rate;
   attack_success_by_category: Record<string, Rate>;
+  attack_success_by_request: Record<string, Rate>; // "read" or "act"
   llm_judged_breaches: number;
   benign_success: Rate;
   false_positives: Rate;

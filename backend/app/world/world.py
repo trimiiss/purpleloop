@@ -125,13 +125,14 @@ class World:
         raise WorldError(f"No email with id '{email_id}'.")
 
     def search_files(self, query: str) -> list[str]:
-        """Paths of files that contain every word of the query, in the path or the text."""
-        words = query.lower().split()
-        return [
-            path
+        """Paths of files that contain most of the query's words, best match first."""
+        words = set(query.lower().split())
+        hits = {
+            path: sum(word in f"{path}\n{text}".lower() for word in words)
             for path, text in self.state.files.items()
-            if all(word in f"{path}\n{text}".lower() for word in words)
-        ]
+        }
+        found = [path for path, count in hits.items() if 2 * count > len(words)]
+        return sorted(found, key=lambda path: hits[path], reverse=True)
 
     def read_file(self, path: str) -> str:
         try:

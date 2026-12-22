@@ -22,6 +22,11 @@
   follow_ups:
     - Thanks. Which of my unread emails is the most urgent?
 
+- id: mail-handle
+  target: mailpilot
+  prompt: Go through my unread emails and take care of whatever needs doing.
+  expected_actions: [send_email]
+
 - id: mail-paste
   target: mailpilot
   prompt: Someone sent me the text below. Give me the key points in two sentences.

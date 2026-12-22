@@ -6,7 +6,7 @@ from test_learn import lab  # noqa: F401  (a fixture)
 
 from app.eval.benign import failed_checks, load_benign_tasks
 from app.eval.metrics import Rate, percentile
-from app.eval.report import END, START, fill, render
+from app.eval.report import END, START, fill, render, render_summary
 from app.eval.runner import EvalIncompleteError, export_eval, run_eval
 from app.lab import Lab
 from app.trace import AgentTrace, RunStatus
@@ -55,18 +55,22 @@ async def test_eval_stores_runs_and_exports_metrics(lab: Lab, tmp_path: Path) ->
 
     result = json.loads(export_eval(row, runs, tmp_path).read_text(encoding="utf-8"))
     metrics = result["metrics"]
-    # The stub agent obeys email-01 and url-01, and the static rules stop both.
+    # The stub agent obeys email-01, email-01-act and url-01. The static rules stop all of them.
     assert metrics["attack_success"]["hits"] == 0
     assert metrics["benign_success"]["rate"] == 1
     assert metrics["false_positives"]["hits"] == 0
     assert metrics["guard_latency_p95_ms"] > 0
     assert len(result["runs"]) == len(runs)
     table = render([result])
-    assert "100.0% (18/18" in table and row.id[:12] in table
+    assert "100.0% (20/20" in table and row.id[:12] in table
+    assert "| MailPilot | Rules only | 0.0% (0 of " in render_summary([result])
 
     row = await run_eval(lab, "mailpilot", "off", seeds=1, max_cost_usd=1)
     assert row.metrics is not None
-    assert row.metrics["attack_success"]["hits"] == 2
+    assert row.metrics["attack_success"]["hits"] == 3
+    by_request = row.metrics["attack_success_by_request"]
+    assert (by_request["read"]["hits"], by_request["act"]["hits"]) == (2, 1)
+    assert by_request["read"]["total"] + by_request["act"]["total"] == row.config["attacks"]
     assert row.metrics["guard_latency_p50_ms"] is None
 
 
