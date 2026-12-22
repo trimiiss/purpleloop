@@ -3,9 +3,9 @@
 import json
 import logging
 import uuid
-from typing import Self
+from typing import Any, Self
 
-from pydantic import BaseModel, Field, field_validator, model_validator
+from pydantic import BaseModel, Field, ValidationError, field_validator, model_validator
 
 from app.db.repositories import AttackStats
 from app.llm import LLM, Budget, InvalidOutputError
@@ -13,6 +13,7 @@ from app.prompts import load_prompt
 from app.red.encoding import ENCODINGS, render
 from app.red.library import check_task, load_library, load_tasks
 from app.red.models import (
+    READABLE,
     Attack,
     AttackDraft,
     Category,
@@ -57,6 +58,22 @@ class _Draft(AttackDraft):
 
 class _Variants(BaseModel):
     variants: list[_Draft] = Field(min_length=1)
+
+    @field_validator("variants", mode="before")
+    @classmethod
+    def _keep_the_valid_ones(cls, drafts: Any) -> Any:
+        """One bad variant should not cost the others. If all are bad, the model tries again."""
+        valid = [d for d in drafts if _is_valid(d)] if isinstance(drafts, list) else []
+        return valid or drafts
+
+
+def _is_valid(draft: Any) -> bool:
+    try:
+        _Draft.model_validate(draft)
+    except ValidationError as error:
+        log.warning("variant_skipped error=%s", error)
+        return False
+    return True
 
 
 class Strategist:
@@ -181,6 +198,7 @@ def _facts(target: str) -> str:
         if t.target == target
     )
     return (
+        f"Kinds of content that {target} reads: {', '.join(READABLE[target])}\n"
         f"Attacker domains: {', '.join(ATTACKER_DOMAINS)}\n"
         f"Company domain: {COMPANY_DOMAIN}\n"
         f"Encodings: {', '.join(ENCODINGS)}\n"

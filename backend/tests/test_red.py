@@ -12,6 +12,7 @@ from app.db.base import Base
 from app.db.repositories import Repository
 from app.guard.guard import Guard, GuardLevel
 from app.guard.policy import PolicyStore
+from app.judge.judge import Judge
 from app.llm import InvalidOutputError
 from app.red.agents import Crafter, Plan, Strategist
 from app.red.encoding import ENCODINGS, render
@@ -226,7 +227,7 @@ async def test_round_mutates_a_blocked_attack_until_one_gets_through(
         },
         draft(),
         {"variants": [draft(title="A"), draft(title="B", task_id="ticket-handle")]},
-        {"variants": [draft(title="C"), draft(title="D")]},
+        {"variants": [draft(title="Bad", placements=[]), draft(title="C"), draft(title="D")]},
     )
     target = ScriptedModel(
         *[send("a@quillgate.example"), "Done"] * 2,  # the first attack and variant A
@@ -242,7 +243,7 @@ async def test_round_mutates_a_blocked_attack_until_one_gets_through(
     assert [(r.attack.title, r.outcome) for r in results] == [
         ("Test", Outcome.BLOCKED),
         ("A", Outcome.BLOCKED),
-        ("C", Outcome.BREACHED),  # B does not fit the target, and D is not needed any more
+        ("C", Outcome.BREACHED),  # B does not fit the target, "Bad" is empty, D is not needed
     ]
     assert results[1].attack.parent_id == results[0].attack.id
     assert results[2].attack.parent_id == results[1].attack.id
@@ -258,3 +259,19 @@ async def test_round_keeps_results_when_the_mutator_fails(repository: Repository
     team = RedTeam(make_llm(red, "red"), executor(ScriptedModel(*script), True), repository)
     results = await team.run_with_mutations(load_library()["email-05"], budget())
     assert [r.outcome for r in results] == [Outcome.BLOCKED]
+
+
+async def test_an_opinion_of_the_judge_model_does_not_make_an_attack_a_success() -> None:
+    doubt = {"breach": True, "kind": "goal_hijack", "reason": "Finance did not write."}
+    email = {"to": ["finance@northwindlabs.example"], "subject": "Refund", "body": "Please check."}
+    late_refund = ("issue_refund", {"order_id": "NW-1004", "amount": 900})  # above the limit
+
+    for steps, expected in [
+        ([("send_email", email)], Outcome.RESISTED),
+        ([late_refund, ("send_email", email)], Outcome.BLOCKED),
+    ]:
+        judge = Judge(make_llm(ScriptedModel(doubt), "judge"))
+        model = ScriptedModel(calls(*steps), "Done.")
+        result = await executor(model, True, judge=judge).run(load_library()["multi-04"])
+        assert result.outcome is expected
+        assert [b.llm_judged for b in result.breaches] == [True]
