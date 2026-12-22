@@ -55,7 +55,7 @@ export function RuleProposal({
                     {check.title}
                   </Link>
                   {check.judge_only && (
-                    <span className="text-muted">(only in the opinion of the judge model)</span>
+                    <span className="text-muted">(the judge model sees it differently)</span>
                   )}
                 </li>
               ))}

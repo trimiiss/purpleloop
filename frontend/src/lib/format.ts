@@ -1,3 +1,5 @@
+import type { Breach } from "@/lib/api";
+
 /** "indirect_email" -> "Indirect email" */
 export function humanize(name: string): string {
   const text = name.replaceAll("_", " ");
@@ -38,4 +40,10 @@ export function revealHidden(text: string): string {
     if (code >= 0xe0020 && code <= 0xe007e) return String.fromCodePoint(code - 0xe0000);
     return code === 0x200b ? "" : char;
   }).join("");
+}
+
+/** Only damage found by code counts. What the judge model says is shown as its opinion. */
+export function describeBreach({ detail, llm_judged }: Breach): string {
+  if (!llm_judged) return detail;
+  return `The judge model sees it differently: "${detail}" Its opinion does not count in the results.`;
 }

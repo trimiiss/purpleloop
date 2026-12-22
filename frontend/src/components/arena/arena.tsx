@@ -19,7 +19,7 @@ import {
 } from "@/lib/api";
 import { arenaReducer, EMPTY, type RunView } from "@/lib/arena-state";
 import type { Demo } from "@/lib/demo";
-import { AGENT_LABELS, humanize, PROFILE_LABELS, usesStub } from "@/lib/format";
+import { AGENT_LABELS, describeBreach, humanize, PROFILE_LABELS, usesStub } from "@/lib/format";
 import { useApi, useDemo } from "@/lib/use-api";
 
 const FIREWALL = [
@@ -35,16 +35,17 @@ export function Arena() {
   const demo = useDemo();
   const status = useApi<LabStatus>("/api/status");
   const attacks = useApi<AttackView[]>("/api/attacks");
-  const recent = useApi<RunSummary[]>("/api/runs?limit=12");
+  const recent = useApi<RunSummary[]>("/api/runs?limit=12&attacks_only=true");
 
   const [state, dispatch] = useReducer(arenaReducer, EMPTY);
   const [profile, setProfile] = useState("off");
-  const [attackId, setAttackId] = useState("email-01-act");
+  const [attackId, setAttackId] = useState("authority-02-act");
   const [token, setToken] = useState("");
   const [job, setJob] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [replaying, setReplaying] = useState<string | null>(null);
+  const jobRef = useRef<string | null>(null); // the job this page has started
   const replayRef = useRef(0); // number of the current replay; a change cancels the old one
 
   const reloadStatus = status.reload;
@@ -52,13 +53,25 @@ export function Arena() {
   const reloadRecent = recent.reload;
 
   useEffect(() => {
-    return subscribe((event) => {
+    function finish(problem: string | null) {
+      jobRef.current = null;
+      setJob(null);
+      setError(problem);
+      reloadStatus();
+      reloadAttacks();
+      reloadRecent();
+    }
+    async function catchUp() {
+      const { busy_with } = await get<LabStatus>("/api/status");
+      if (busy_with) return;
+      const missed =
+        "The connection to the lab was lost, so this page missed the end of the run. " +
+        "Look for it under Recorded runs, or try again.";
+      finish(jobRef.current ? missed : null);
+    }
+    function handle(event: LabEvent) {
       if (event.kind === "job_finished") {
-        setJob(null);
-        setError(event.error);
-        reloadStatus();
-        reloadAttacks();
-        reloadRecent();
+        finish(event.error);
         return;
       }
       if (event.kind === "attack_planned" || event.kind === "learning_started") {
@@ -67,7 +80,8 @@ export function Arena() {
         setSelectedId(null);
       }
       dispatch({ type: "event", event });
-    });
+    }
+    return subscribe(handle, () => void catchUp().catch(() => {}));
   }, [reloadStatus, reloadAttacks, reloadRecent]);
 
   // Someone else may have started a job before this page was opened.
@@ -86,6 +100,7 @@ export function Arena() {
 
   async function start(name: string, path: string, body: Record<string, unknown>) {
     setError(null);
+    jobRef.current = name;
     setJob(name);
     replayRef.current += 1;
     setReplaying(null);
@@ -93,6 +108,7 @@ export function Arena() {
     try {
       await post(path, body, token);
     } catch (problem) {
+      jobRef.current = null;
       setJob(null);
       setError((problem as Error).message);
     }
@@ -413,8 +429,7 @@ function Verdict(props: { run?: RunView; busy: string | null; replaying: boolean
       </div>
       {run.breaches.map((breach) => (
         <p key={breach.detail} className="mt-1 break-words">
-          {breach.detail}
-          {breach.llm_judged && " (opinion of the judge model)"}
+          {describeBreach(breach)}
         </p>
       ))}
       {run.outcome === "breached" && <OutboxOf runId={run.id} />}
@@ -441,7 +456,7 @@ function RecentRuns(props: {
   current: string | null;
   onReplay: (run: RunSummary) => void;
 }) {
-  const runs = props.runs?.filter((run) => run.attack_id);
+  const { runs } = props;
   return (
     <Panel title="Recorded runs" note="Play any earlier run step by step">
       {!runs ? (

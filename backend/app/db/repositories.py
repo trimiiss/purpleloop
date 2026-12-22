@@ -8,6 +8,7 @@ from pydantic import BaseModel, TypeAdapter
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+from sqlalchemy.orm import defer
 
 from app.db.models import AttackRow, EvalRow, LearnedRuleRow, RunRow
 from app.guard.policy import Rule
@@ -106,9 +107,24 @@ class Repository:
         async with self._sessions() as session:
             return await session.get(RunRow, run_id)
 
-    async def list_runs(self, limit: int | None = None, **filters: Any) -> list[RunRow]:
-        """Newest first. A filter is a column name and the value it must have."""
+    async def list_runs(
+        self,
+        limit: int | None = None,
+        *,
+        summaries: bool = False,
+        attacks_only: bool = False,
+        **filters: Any,
+    ) -> list[RunRow]:
+        """Newest first. A filter is a column name and the value it must have.
+
+        `summaries` leaves out the trace and the world, which are large.
+        """
         query = select(RunRow).filter_by(**filters).order_by(RunRow.created_at.desc())
+        if attacks_only:
+            query = query.where(RunRow.attack_id.is_not(None))
+        if summaries:
+            large = (RunRow.trace, RunRow.world)
+            query = query.options(*(defer(column, raiseload=True) for column in large))
         async with self._sessions() as session:
             return list(await session.scalars(query.limit(limit)))
 

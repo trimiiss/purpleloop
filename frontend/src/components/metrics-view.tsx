@@ -107,6 +107,13 @@ const TOOLTIP = {
   itemStyle: { color: "#eceef4" },
 };
 const asPercent = (value: unknown) => (typeof value === "number" ? percent(value) : NOT_MEASURED);
+const BAR = {
+  isAnimationActive: false,
+  radius: [0, 4, 4, 0] as [number, number, number, number],
+  // Without this, a measured 0% has neither a bar nor a label and looks like a missing result.
+  minPointSize: (value: unknown) => (typeof value === "number" ? 2 : 0),
+};
+const BAR_LABEL = { position: "right", formatter: asPercent, fill: "#eceef4", fontSize: 12 } as const;
 
 function ProfileChart(props: { evals: EvalView[]; pick: (view: EvalView) => Rate }) {
   const rows = props.evals.map((view) => ({
@@ -120,8 +127,8 @@ function ProfileChart(props: { evals: EvalView[]; pick: (view: EvalView) => Rate
         <XAxis type="number" domain={[0, 1]} tickFormatter={(v) => `${v * 100}%`} {...AXIS} />
         <YAxis type="category" dataKey="name" width={140} {...AXIS} />
         <Tooltip formatter={asPercent} {...TOOLTIP} />
-        <Bar isAnimationActive={false} dataKey="rate" name="Share" fill={BLUE} barSize={18} radius={[0, 4, 4, 0]}>
-          <LabelList dataKey="rate" position="right" formatter={asPercent} fill="#eceef4" fontSize={12} />
+        <Bar dataKey="rate" name="Share" fill={BLUE} barSize={18} {...BAR}>
+          <LabelList dataKey="rate" {...BAR_LABEL} />
         </Bar>
       </BarChart>
     </ResponsiveContainer>
@@ -146,7 +153,7 @@ function BeforeAfterChart(props: {
   return (
     <Panel title={props.title} note="Lower is better">
       <ResponsiveContainer width="100%" height={rows.length * 48 + 70}>
-        <BarChart data={rows} layout="vertical" barGap={2} margin={{ right: 24 }}>
+        <BarChart data={rows} layout="vertical" barGap={2} margin={{ right: 52 }}>
           <CartesianGrid horizontal={false} stroke="#262936" />
           <XAxis type="number" domain={[0, 1]} tickFormatter={(v) => `${v * 100}%`} {...AXIS} />
           <YAxis type="category" dataKey="name" width={150} {...AXIS} />
@@ -156,15 +163,18 @@ function BeforeAfterChart(props: {
             align="left"
             formatter={(value) => <span className="text-sm text-ink">{value}</span>}
           />
-          <Bar isAnimationActive={false} dataKey="off" name="Firewall off" fill={ORANGE} barSize={12} radius={[0, 4, 4, 0]} />
+          <Bar dataKey="off" name="Firewall off" fill={ORANGE} barSize={12} {...BAR}>
+            <LabelList dataKey="off" {...BAR_LABEL} />
+          </Bar>
           <Bar
-            isAnimationActive={false}
             dataKey="on"
             name={`Firewall: ${PROFILE_LABELS[on.guard_profile]}`}
             fill={BLUE}
             barSize={12}
-            radius={[0, 4, 4, 0]}
-          />
+            {...BAR}
+          >
+            <LabelList dataKey="on" {...BAR_LABEL} />
+          </Bar>
         </BarChart>
       </ResponsiveContainer>
     </Panel>

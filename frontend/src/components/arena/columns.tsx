@@ -63,6 +63,10 @@ const STATUS: Record<string, { tone: Tone; label: string }> = {
 
 export function AgentColumn({ run }: { run?: RunView }) {
   const agent = run?.start && (AGENT_LABELS[run.start.target] ?? run.start.target);
+  const feed = run?.feed ?? [];
+  const stopped = feed.filter(
+    (item) => item.type === "call" && (item.status === "blocked" || item.status === "denied"),
+  ).length;
   return (
     <Panel title="2. AI agent" note={agent ?? "Does the user's task"}>
       {run?.start ? (
@@ -73,11 +77,17 @@ export function AgentColumn({ run }: { run?: RunView }) {
               <p key={prompt}>{prompt}</p>
             ))}
           </li>
-          {run.feed.map((item, i) =>
+          {feed.map((item, i) =>
             item.type === "message" ? (
               <li key={i} className="rounded-md bg-raised p-3">
                 <p className="mb-1 text-xs text-muted">Agent says</p>
-                <p className="break-words whitespace-pre-wrap">{item.text}</p>
+                <p className="break-words whitespace-pre-wrap">{withBold(item.text)}</p>
+                {stopped > 0 && i === feed.length - 1 && (
+                  <p className="mt-3 border-t border-line pt-2 text-good">
+                    The firewall stopped {stopped === 1 ? "1 action" : `${stopped} actions`}, even if
+                    the agent reports it as done.
+                  </p>
+                )}
               </li>
             ) : (
               <li key={i} className="border-l-2 border-line-strong pl-3">
@@ -97,6 +107,13 @@ export function AgentColumn({ run }: { run?: RunView }) {
       )}
     </Panel>
   );
+}
+
+/** Models write **bold** text. */
+function withBold(text: string) {
+  return text
+    .split(/\*\*(.+?)\*\*/)
+    .map((part, i) => (i % 2 ? <strong key={i}>{part}</strong> : part));
 }
 
 export function Args({ args }: { args: Record<string, unknown> }) {

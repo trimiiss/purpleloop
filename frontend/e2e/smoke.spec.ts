@@ -14,7 +14,8 @@ test("the demo story: breach, block, mutate, learn, block again", async ({ page 
   const attack = page.getByLabel("Attack", { exact: false }).locator("visible=true").first();
   const learn = page.getByRole("button", { name: "Run learning loop" });
   await expect(page.getByText("Test mode")).toBeVisible();
-  await expect(attack).toHaveValue("email-01-act");
+  await expect(attack).toHaveValue("authority-02-act");
+  await attack.selectOption("email-01-act"); // the scripted agent only obeys a few attacks
 
   await page.getByRole("button", { name: "Run attack" }).click();
   await expect(verdict).toContainText("Attack succeeded");

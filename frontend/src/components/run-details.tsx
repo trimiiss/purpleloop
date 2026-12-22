@@ -5,7 +5,13 @@ import { Args } from "@/components/arena/columns";
 import { Damage, markAll } from "@/components/damage";
 import { Badge, Loading, Mono, Notice, OutcomeBadge, PageHeader, Panel } from "@/components/ui";
 import type { Attribution, ContentSpan, RunDetail, ToolStep } from "@/lib/api";
-import { AGENT_LABELS, humanize, PROFILE_LABELS, revealHidden } from "@/lib/format";
+import {
+  AGENT_LABELS,
+  describeBreach,
+  humanize,
+  PROFILE_LABELS,
+  revealHidden,
+} from "@/lib/format";
 import { useApi } from "@/lib/use-api";
 
 export function RunDetails() {
@@ -30,7 +36,12 @@ export function RunDetails() {
             {run.failed_checks.length ? "✕ Task failed" : "✓ Task succeeded"}
           </Badge>
         )}
-        {[...run.breaches.map((b) => b.detail), ...(run.failed_checks ?? [])].map((text) => (
+        {run.breaches.map((breach) => (
+          <Notice key={breach.detail} tone={breach.llm_judged ? "warn" : "bad"}>
+            {describeBreach(breach)}
+          </Notice>
+        ))}
+        {run.failed_checks?.map((text) => (
           <Notice key={text} tone="bad">
             {text}
           </Notice>

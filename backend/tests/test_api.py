@@ -76,6 +76,13 @@ async def test_attack_learn_and_look_at_the_results(api: FastAPI, client: AsyncC
     assert policies["version"] != policies["base_version"]
     assert "learned-2" in policies["yaml"]
 
+    # Learning also recorded normal tasks. The list leaves out the large parts of each run.
+    everything = (await client.get("/api/runs")).json()
+    attack_runs = (await client.get("/api/runs?attacks_only=true")).json()
+    assert None in {run["attack_id"] for run in everything}
+    assert attack_runs == [run for run in everything if run["attack_id"]]
+    assert "trace" not in everything[0] and "world" not in everything[0]
+
     attacks = {a["attack"]["id"]: a for a in (await client.get("/api/attacks")).json()}
     assert attacks[breach["attack_id"]]["results"]["static_learned"]["breached"] == 1
     assert (await client.get("/api/metrics")).json() == []

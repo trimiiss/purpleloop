@@ -72,14 +72,26 @@ export class Demo {
     return this.learned;
   }
 
-  /** What the guided tour plays: one attack, and the red-team job that led to a learned rule. */
+  /**
+   * What the guided tour plays: an attack that works without the firewall and not with it, and the
+   * red-team job that led to a learned rule.
+   */
   get tour() {
     const { jobs } = this.recording;
     const learnedFrom = jobs.find((job) => job.path === "/api/learn")?.body.run_id;
     const redTeam = jobs.filter((job) => job.path === "/api/red-team");
     const breach = redTeam.find((job) => job.events.some((event) => event.run_id === learnedFrom));
+    const attacks = jobs.filter((job) => job.path === "/api/attack" && !job.after_learning);
+    const outcome = (attack_id: unknown, profile: string) =>
+      attacks
+        .find((job) => job.body.attack_id === attack_id && job.body.profile === profile)
+        ?.events.find((event) => event.kind === "attack_finished")?.outcome;
+    const stopped = attacks.find(
+      ({ body: { attack_id } }) =>
+        outcome(attack_id, "off") === "breached" && outcome(attack_id, "learned") === "blocked",
+    );
     return {
-      attack: jobs.find((job) => job.path === "/api/attack")?.body.attack_id as string,
+      attack: (stopped ?? attacks[0]).body.attack_id as string,
       redTeam: (breach ?? redTeam[0]).body as { attack_id: string; profile: string },
     };
   }

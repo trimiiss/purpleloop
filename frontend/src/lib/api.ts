@@ -330,8 +330,16 @@ export async function post(path: string, body: Record<string, unknown>, token: s
   });
 }
 
-/** Calls `onEvent` for everything that happens in the lab. Returns a function that stops it. */
-export function subscribe(onEvent: (event: LabEvent) => void): () => void {
+const RECONNECT_MS = 3000;
+
+/**
+ * Calls `onEvent` for everything that happens in the lab, and `onReconnect` when the connection is
+ * back after events may have been missed. Returns a function that stops it.
+ */
+export function subscribe(
+  onEvent: (event: LabEvent) => void,
+  onReconnect: () => void,
+): () => void {
   let closed = false;
   let stop = () => {};
   void connect().then((demo) => {
@@ -340,9 +348,26 @@ export function subscribe(onEvent: (event: LabEvent) => void): () => void {
       stop = demo.subscribe(onEvent);
       return;
     }
-    const source = new EventSource(`${API_URL}/api/stream`);
-    source.onmessage = (message) => onEvent(JSON.parse(message.data));
-    stop = () => source.close();
+    let lost = false;
+    function listen() {
+      const source = new EventSource(`${API_URL}/api/stream`);
+      let retry: ReturnType<typeof setTimeout>;
+      source.onmessage = (message) => onEvent(JSON.parse(message.data));
+      source.onopen = () => {
+        if (lost) onReconnect();
+        lost = false;
+      };
+      source.onerror = () => {
+        lost = true;
+        // The browser gives up after an error page, for example while the server restarts.
+        if (source.readyState === EventSource.CLOSED) retry = setTimeout(listen, RECONNECT_MS);
+      };
+      stop = () => {
+        clearTimeout(retry);
+        source.close();
+      };
+    }
+    listen();
   });
   return () => {
     closed = true;

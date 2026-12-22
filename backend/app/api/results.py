@@ -68,10 +68,14 @@ async def list_runs(
     eval_id: str | None = None,
     attack_id: str | None = None,
     outcome: str | None = None,
+    attacks_only: bool = False,
 ) -> list[RunSummary]:
     chosen = {"eval_id": eval_id, "attack_id": attack_id, "outcome": outcome}
     filters = {name: value for name, value in chosen.items() if value is not None}
-    return [RunSummary.of(row) for row in await lab.repository.list_runs(limit, **filters)]
+    rows = await lab.repository.list_runs(
+        limit, summaries=True, attacks_only=attacks_only, **filters
+    )
+    return [RunSummary.of(row) for row in rows]
 
 
 async def _get_run(lab: LabDep, run_id: str) -> RunRow:
