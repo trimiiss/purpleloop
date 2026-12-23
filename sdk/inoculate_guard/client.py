@@ -1,4 +1,4 @@
-"""Talks to the PurpleLoop API and keeps track of what the agent has read."""
+"""Talks to the Inoculate API and keeps track of what the agent has read."""
 
 import logging
 from collections.abc import Iterator
@@ -43,7 +43,7 @@ class Task:
         return text
 
 
-_current_task: ContextVar[Task | None] = ContextVar("purpleloop_task", default=None)
+_current_task: ContextVar[Task | None] = ContextVar("inoculate_task", default=None)
 
 
 class Guard:

@@ -1,6 +1,6 @@
 # Architecture
 
-PurpleLoop attacks an AI agent, defends it with a firewall on its tool calls, and turns every successful attack into a tested firewall rule.
+Inoculate attacks an AI agent, defends it with a firewall on its tool calls, and turns every successful attack into a tested firewall rule.
 
 ## System overview
 

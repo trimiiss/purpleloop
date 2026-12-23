@@ -17,7 +17,7 @@ export function DemoBanner() {
           <strong>Recorded demo.</strong>{" "}
           {API_URL && !choseRecording() && "The live lab cannot be reached right now. "}
           {usesStub(demo.models)
-            ? `Every step was recorded from the real system on ${date}, but with scripted stand-ins for the AI models. It shows how PurpleLoop works, not how well.`
+            ? `Every step was recorded from the real system on ${date}, but with scripted stand-ins for the AI models. It shows how Inoculate works, not how well.`
             : `Every step was recorded from the real system on ${date}. The agent's model was ${demo.models.target}.`}
         </p>
         <Button

@@ -154,7 +154,7 @@ async def _throwaway_app(transport: Transport | None) -> AsyncIterator[FastAPI]:
     from app.main import create_app  # here, because it reads the settings when imported
 
     previous = os.environ.get("DATABASE_URL")
-    with tempfile.TemporaryDirectory(prefix="purpleloop-demo-", ignore_cleanup_errors=True) as tmp:
+    with tempfile.TemporaryDirectory(prefix="inoculate-demo-", ignore_cleanup_errors=True) as tmp:
         os.environ["DATABASE_URL"] = f"sqlite+aiosqlite:///{(Path(tmp) / 'demo.db').as_posix()}"
         get_settings.cache_clear()
         get_engine.cache_clear()

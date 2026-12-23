@@ -1056,7 +1056,7 @@ wheels = [
 ]
 
 [[package]]
-name = "purpleloop-backend"
+name = "inoculate-backend"
 version = "0.1.0"
 source = { virtual = "." }
 dependencies = [

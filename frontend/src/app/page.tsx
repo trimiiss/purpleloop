@@ -33,7 +33,7 @@ export default function StartPage() {
             </h1>
             <p className="mt-6 max-w-prose text-lg text-muted">
               Companies let AI agents read email, open files and pay refunds. A stranger only has to
-              write the right sentence. PurpleLoop attacks such an agent, puts a firewall in front of
+              write the right sentence. Inoculate attacks such an agent, puts a firewall in front of
               it, and learns from the attacks that still get through.
             </p>
             <div className="mt-8">
@@ -163,7 +163,7 @@ export default function StartPage() {
                 happen.
               </p>
               <p>
-                We put it on an agent that is not part of PurpleLoop, built with the OpenAI Agents SDK.
+                We put it on an agent that is not part of Inoculate, built with the OpenAI Agents SDK.
                 It sorts bug reports. In a scripted test, a stranger&apos;s report asks for admin
                 rights and a secret. Without the firewall it gets both. With the firewall it gets
                 neither.
@@ -283,7 +283,7 @@ const STACK = {
 };
 
 // The same example as in the README.
-const SDK_EXAMPLE = `from purpleloop_guard import Guard, guarded
+const SDK_EXAMPLE = `from inoculate_guard import Guard, guarded
 
 guard = Guard.from_url(
     "http://localhost:8000",

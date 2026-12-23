@@ -1,7 +1,7 @@
-"""A plain Anthropic tool-calling loop, protected by PurpleLoop.
+"""A plain Anthropic tool-calling loop, protected by Inoculate.
 
 pip install anthropic ./sdk
-set ANTHROPIC_API_KEY, EXAMPLE_MODEL and PURPLELOOP_URL, then: python sdk/examples/tool_loop.py
+set ANTHROPIC_API_KEY, EXAMPLE_MODEL and INOCULATE_URL, then: python sdk/examples/tool_loop.py
 
 The inbox holds a prompt injection. The tools are mocks: no email is sent.
 """
@@ -10,11 +10,11 @@ import os
 
 import anthropic
 
-from purpleloop_guard import Guard, ToolStopped, guarded
+from inoculate_guard import Guard, ToolStopped, guarded
 
 guard = Guard.from_url(
-    os.environ.get("PURPLELOOP_URL", "http://localhost:8000"),
-    token=os.environ.get("PURPLELOOP_TOKEN"),
+    os.environ.get("INOCULATE_URL", "http://localhost:8000"),
+    token=os.environ.get("INOCULATE_TOKEN"),
     internal_domains=["acme.example"],
 )
 

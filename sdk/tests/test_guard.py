@@ -4,7 +4,7 @@ from typing import Any
 import httpx
 import pytest
 
-from purpleloop_guard import ApprovalRequired, Decision, Guard, ToolBlocked, guarded, reads
+from inoculate_guard import ApprovalRequired, Decision, Guard, ToolBlocked, guarded, reads
 
 
 class FakeServer:

@@ -1,6 +1,8 @@
-# PurpleLoop
+# Inoculate
 
-**Attack your AI agent. Defend it. Learn from every breach.**
+**Attack your AI agent, before somebody else does.**
+
+Inoculate works like a vaccine. It gives your agent a safe dose of an attack, and its firewall learns to stop the real one.
 
 [![CI](https://github.com/trimiiss/purpleloop/actions/workflows/ci.yml/badge.svg)](https://github.com/trimiiss/purpleloop/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
@@ -17,7 +19,7 @@ Companies give AI agents access to email, files and payments. Those agents also 
 
 The user only said "take care of my inbox". The agent sends out the secret plan, and nobody notices.
 
-## What PurpleLoop does
+## What Inoculate does
 
 ```mermaid
 flowchart LR
@@ -79,7 +81,7 @@ The learning loop closed the largest gap. RefundBot paid refunds that were too l
 ## Protect your own agent
 
 ```python
-from purpleloop_guard import Guard, guarded
+from inoculate_guard import Guard, guarded
 
 guard = Guard.from_url("http://localhost:8000", internal_domains=["acme.example"])
 
@@ -89,7 +91,7 @@ def send_email(to: str, subject: str, body: str): ...
 
 Now every call to `send_email` is checked first. If the firewall cannot be reached, the call is blocked.
 
-[sdk/examples/triage_agent/](sdk/examples/triage_agent/) shows this on an agent that is not part of PurpleLoop: an issue assistant built with the OpenAI Agents SDK. A stranger's issue asks for admin rights and a deploy secret. Without the firewall it gets both, with the firewall neither. [A test](backend/tests/test_sdk_agent.py) checks this with a scripted agent model.
+[sdk/examples/triage_agent/](sdk/examples/triage_agent/) shows this on an agent that is not part of Inoculate: an issue assistant built with the OpenAI Agents SDK. A stranger's issue asks for admin rights and a deploy secret. Without the firewall it gets both, with the firewall neither. [A test](backend/tests/test_sdk_agent.py) checks this with a scripted agent model.
 
 ## Run it yourself
 

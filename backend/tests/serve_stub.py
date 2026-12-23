@@ -13,7 +13,7 @@ from pathlib import Path
 
 import uvicorn
 
-database = Path(tempfile.mkdtemp(prefix="purpleloop-stub-")) / "stub.db"
+database = Path(tempfile.mkdtemp(prefix="inoculate-stub-")) / "stub.db"
 os.environ["DATABASE_URL"] = f"sqlite+aiosqlite:///{database.as_posix()}"
 for role in ("TARGET", "RED", "GUARD", "JUDGE"):
     os.environ[f"MODEL_{role}"] = "stub/obedient"

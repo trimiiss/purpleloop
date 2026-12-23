@@ -35,7 +35,7 @@ export type Result = EvalView & { runs: MeasuredRun[] };
 
 const STEP_MS = 350;
 const MAX_JOB_MS = 20_000; // long recordings play faster
-const LEARNED_KEY = "purpleloop-demo-learned";
+const LEARNED_KEY = "inoculate-demo-learned";
 
 export class Demo {
   private readonly listeners = new Set<(event: LabEvent) => void>();

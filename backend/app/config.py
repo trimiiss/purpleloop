@@ -18,7 +18,7 @@ class Settings(BaseSettings):
         str_strip_whitespace=True,  # a value pasted into a hosting form can end in a line break
     )
 
-    database_url: str = f"sqlite+aiosqlite:///{(BACKEND_DIR / 'purpleloop.db').as_posix()}"
+    database_url: str = f"sqlite+aiosqlite:///{(BACKEND_DIR / 'inoculate.db').as_posix()}"
     cors_origins: list[str] = ["http://localhost:3000"]
 
     # LiteLLM model names, one per role. Empty means not configured.

@@ -6,7 +6,7 @@ import inspect
 from collections.abc import Callable
 from typing import Any, TypeVar, cast
 
-from purpleloop_guard.client import Decision, Guard
+from inoculate_guard.client import Decision, Guard
 
 F = TypeVar("F", bound=Callable[..., Any])
 

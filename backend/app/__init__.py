@@ -1,1 +1,1 @@
-"""PurpleLoop backend."""
+"""Inoculate backend."""

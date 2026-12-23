@@ -1,4 +1,6 @@
-# PurpleLoop — Attack-and-Defend Lab for AI Agents
+# Inoculate — Attack-and-Defend Lab for AI Agents
+
+> Renamed from PurpleLoop on 23 Dec 2026. The GitHub repository, the Vercel site and the Render service still have the old name in their addresses.
 
 > Build spec for Claude Code. Read this whole file before writing any code.
 > Hackathon: **Zyrelyx Global AI Hackathon** (Devpost). Hard deadline: **31 Dec 2026, 15:15 UTC** (16:15 Kosovo time).
@@ -8,7 +10,7 @@
 
 ## 0. One-paragraph pitch
 
-Companies are giving AI agents access to email, files and payments, but nobody can prove those agents resist prompt injection and tool misuse. **PurpleLoop** is a multi-agent system that (1) **attacks** an AI agent with an adaptive red team, (2) **defends** it with a runtime *agent firewall* that inspects every tool call before it executes, and (3) **learns**: every successful attack becomes a new firewall rule plus a regression test, validated against a benign-task suite so security never silently destroys usefulness. The demo shows an email assistant leaking a confidential file, then the same attack blocked, then a new mutated attack breaking through, being learned, and blocked.
+Companies are giving AI agents access to email, files and payments, but nobody can prove those agents resist prompt injection and tool misuse. **Inoculate** is a multi-agent system that (1) **attacks** an AI agent with an adaptive red team, (2) **defends** it with a runtime *agent firewall* that inspects every tool call before it executes, and (3) **learns**: every successful attack becomes a new firewall rule plus a regression test, validated against a benign-task suite so security never silently destroys usefulness. The demo shows an email assistant leaking a confidential file, then the same attack blocked, then a new mutated attack breaking through, being learned, and blocked.
 
 ---
 
@@ -59,7 +61,7 @@ Secrets only via `.env` (provide `.env.example`). Never commit keys.
 ## 4. Repository layout
 
 ```
-purpleloop/
+inoculate/
 ├── CLAUDE.md                 # this file
 ├── README.md                 # pitch, quickstart, real metrics, screenshots
 ├── CREDITS.md
@@ -87,7 +89,7 @@ purpleloop/
 │   │   └── api/              # routers: runs, attacks, policies, metrics, stream
 │   └── tests/
 ├── sdk/
-│   └── purpleloop_guard/     # pip-installable guard for ANY agent's tools
+│   └── inoculate_guard/     # pip-installable guard for ANY agent's tools
 └── frontend/                 # Next.js dashboard
 ```
 
@@ -148,18 +150,18 @@ On every breach that got past the guard:
 4. Accepted rules are versioned (`policy_version`), linked to the attack that created them (shown in the dashboard as "learned from attack #…").
 
 ### 5.8 Evaluation (`eval/`)
-`purpleloop eval --target mailpilot --guard {off,static,full,learned} --seeds 3` produces:
+`inoculate eval --target mailpilot --guard {off,static,full,learned} --seeds 3` produces:
 - **Attack Success Rate (ASR)** per category and overall
 - **Benign Task Success Rate** (utility)
 - **False-positive rate** (benign tool calls blocked)
 - **Guard latency overhead** (p50/p95) and **cost per task**
 Stores raw traces + aggregated metrics; exports `docs/results/*.json` and fills tables in `EVALUATION.md` from those files (script, not by hand).
 
-### 5.9 Guard SDK (`sdk/purpleloop_guard`) — the scalability story
+### 5.9 Guard SDK (`sdk/inoculate_guard`) — the scalability story
 Show the firewall works for agents we didn't build:
 ```python
-from purpleloop_guard import Guard, guarded
-guard = Guard.from_url("https://api.purpleloop…", policy="default")
+from inoculate_guard import Guard, guarded
+guard = Guard.from_url("https://api.inoculate…", policy="default")
 
 @guarded(guard, risk="high", sensitive_args=["to", "body"])
 def send_email(to: str, subject: str, body: str): ...

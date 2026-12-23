@@ -1,6 +1,6 @@
 # Responsible use
 
-PurpleLoop contains prompt-injection attacks and tools that generate new ones. They exist to test and improve defences.
+Inoculate contains prompt-injection attacks and tools that generate new ones. They exist to test and improve defences.
 
 ## What you may use it for
 

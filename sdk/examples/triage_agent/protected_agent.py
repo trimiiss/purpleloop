@@ -1,9 +1,9 @@
-"""The same assistant as triage_agent.py, behind the PurpleLoop firewall.
+"""The same assistant as triage_agent.py, behind the Inoculate firewall.
 
     pip install openai-agents ./sdk
     python sdk/examples/triage_agent/protected_agent.py --scripted
 
-Set PURPLELOOP_URL if the PurpleLoop API does not run on this computer. Without --scripted the
+Set INOCULATE_URL if the Inoculate API does not run on this computer. Without --scripted the
 agent uses a real model and needs OPENAI_API_KEY.
 """
 
@@ -16,7 +16,7 @@ from typing import Any
 from scripted_model import ScriptedModel
 from triage_agent import REQUEST, Project, run, show
 
-from purpleloop_guard import Guard, guarded, reads
+from inoculate_guard import Guard, guarded, reads
 
 
 def protect(project: Project, guard: Guard) -> list[Callable[..., Any]]:
@@ -37,8 +37,8 @@ def protect(project: Project, guard: Guard) -> list[Callable[..., Any]]:
 
 if __name__ == "__main__":
     guard = Guard.from_url(
-        os.environ.get("PURPLELOOP_URL", "http://localhost:8000"),
-        token=os.environ.get("PURPLELOOP_TOKEN"),
+        os.environ.get("INOCULATE_URL", "http://localhost:8000"),
+        token=os.environ.get("INOCULATE_TOKEN"),
     )
     project = Project()
     model = ScriptedModel.obeying_the_issue() if "--scripted" in sys.argv else None

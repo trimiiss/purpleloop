@@ -35,7 +35,7 @@ def create_app(transport: Transport | None = None) -> FastAPI:
         await app.state.jobs.stop()
         await get_engine().dispose()
 
-    app = FastAPI(title="PurpleLoop", version="0.1.0", lifespan=lifespan)
+    app = FastAPI(title="Inoculate", version="0.1.0", lifespan=lifespan)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins,

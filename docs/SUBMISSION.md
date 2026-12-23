@@ -2,9 +2,9 @@
 
 Paste each section into the matching field on Devpost. The table is filled in by `python -m app.cli report`.
 
-**Name:** PurpleLoop
+**Name:** Inoculate
 
-**Tagline:** Attack your AI agent, defend it, and learn from every breach.
+**Tagline:** Attack your AI agent, before somebody else does. Then teach its firewall to stop it.
 
 **Links:** [website and demo](https://purpleloop-lake.vercel.app), [code](https://github.com/trimiiss/purpleloop), [architecture](https://github.com/trimiiss/purpleloop/blob/HEAD/docs/ARCHITECTURE.md)
 
@@ -14,7 +14,7 @@ Companies are giving AI agents access to email, files and payments. Those agents
 
 ## What it does
 
-PurpleLoop is a lab with three parts that feed each other.
+Inoculate works like a vaccine: it gives an AI agent a safe dose of an attack, and the agent's firewall learns to stop the real one. It is a lab with three parts that feed each other.
 
 1. **Attack.** 45 hand-written attacks in 10 categories, and an AI red team that reads why an attack was blocked and rewrites it.
 2. **Defend.** A firewall checks every action of the agent before it happens. It knows which text came from the user and which came from a stranger, so an address from a stranger's email cannot become the recipient of a secret file.
@@ -48,7 +48,7 @@ The backend is Python with FastAPI, Pydantic and SQLAlchemy. It calls OpenAI mod
 
 The firewall has three layers, cheapest first: fixed rules, a check of where the data came from, and an AI model that judges whether the action fits the user's request. That model never sees the attacker's text, so the text cannot trick it. If any layer fails, the action is blocked.
 
-The firewall is also a small Python SDK. We put it around an agent built with the OpenAI Agents SDK, which is not part of PurpleLoop, by wrapping each of its tools.
+The firewall is also a small Python SDK. We put it around an agent built with the OpenAI Agents SDK, which is not part of Inoculate, by wrapping each of its tools.
 
 ## Challenges
 

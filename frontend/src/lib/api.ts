@@ -268,7 +268,7 @@ export function connect(): Promise<Demo | null> {
   return connection;
 }
 
-const RECORDED_KEY = "purpleloop-watch-recording";
+const RECORDED_KEY = "inoculate-watch-recording";
 
 /** The visitor chose the recorded demo, although the live lab may be available. */
 export function choseRecording(): boolean {
@@ -308,7 +308,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   try {
     response = await fetch(API_URL + path, init);
   } catch {
-    throw new Error("The PurpleLoop API cannot be reached.");
+    throw new Error("The Inoculate API cannot be reached.");
   }
   if (!response.ok) {
     const body = await response.json().catch(() => null);

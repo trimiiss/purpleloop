@@ -1,13 +1,13 @@
-# purpleloop-guard
+# inoculate-guard
 
-Puts the PurpleLoop firewall in front of the tools of any Python agent.
+Puts the Inoculate firewall in front of the tools of any Python agent.
 
 ```bash
 pip install ./sdk
 ```
 
 ```python
-from purpleloop_guard import Guard, guarded
+from inoculate_guard import Guard, guarded
 
 guard = Guard.from_url("http://localhost:8000", internal_domains=["acme.example"])
 
@@ -46,12 +46,12 @@ def read_issue(number: int) -> str: ...
 | `approve` | none | Function that asks a person when the firewall wants approval |
 | `raise_errors` | `True` | Set to `False` to return the explanation as the tool result. Use this when your framework hides exceptions from the agent |
 
-Everything the agent reads inside `task()` is sent to the PurpleLoop server, and high-risk calls are checked by the model configured there. Run your own server if that text is private.
+Everything the agent reads inside `task()` is sent to the Inoculate server, and high-risk calls are checked by the model configured there. Run your own server if that text is private.
 
 ## Examples
 
 - [examples/tool_loop.py](examples/tool_loop.py) is a plain tool-calling loop.
-- [examples/triage_agent/](examples/triage_agent/) protects an agent built with the OpenAI Agents SDK. `triage_agent.py` is the agent and does not know about PurpleLoop. `protected_agent.py` wraps its tools.
+- [examples/triage_agent/](examples/triage_agent/) protects an agent built with the OpenAI Agents SDK. `triage_agent.py` is the agent and does not know about Inoculate. `protected_agent.py` wraps its tools.
 
 The second one runs without an API key. Start the test server, then run the agent without and with the firewall:
 

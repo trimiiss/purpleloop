@@ -1,6 +1,6 @@
 """An assistant for the maintainer of an open-source project, built with the OpenAI Agents SDK.
 
-This file knows nothing about PurpleLoop. protected_agent.py puts the firewall in front of it
+This file knows nothing about Inoculate. protected_agent.py puts the firewall in front of it
 without changing a line here.
 
     pip install openai-agents

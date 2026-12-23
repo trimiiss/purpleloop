@@ -11,8 +11,8 @@ from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
+from inoculate_guard import Guard
 from protected_agent import protect
-from purpleloop_guard import Guard
 from scripted_model import ScriptedModel, Step
 from stub_models import MODEL, StubModels
 from triage_agent import REQUEST, Project, run

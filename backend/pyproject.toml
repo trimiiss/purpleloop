@@ -1,7 +1,7 @@
 [project]
-name = "purpleloop-backend"
+name = "inoculate-backend"
 version = "0.1.0"
-description = "PurpleLoop backend: attack, defend and learn loop for AI agents"
+description = "Inoculate backend: attack, defend and learn loop for AI agents"
 requires-python = ">=3.12,<3.13"
 dependencies = [
     "aiosqlite>=0.22.1",

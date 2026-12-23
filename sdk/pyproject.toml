@@ -1,7 +1,7 @@
 [project]
-name = "purpleloop-guard"
+name = "inoculate-guard"
 version = "0.1.0"
-description = "Checks an AI agent's tool calls with a PurpleLoop firewall before they run"
+description = "Checks an AI agent's tool calls with a Inoculate firewall before they run"
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.11"
@@ -12,7 +12,7 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
-packages = ["purpleloop_guard"]
+packages = ["inoculate_guard"]
 
 [tool.ruff]
 line-length = 100
