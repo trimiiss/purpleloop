@@ -37,6 +37,7 @@ flowchart LR
 | `judge/` | Decides whether a run did damage. |
 | `learn/` | Proposes rules, replays recordings, validates, puts rules in force. |
 | `eval/` | Benign suite, benchmark runner, metrics, report. |
+| `db/` | Runs, attacks, rules, jobs, live events and the use of each day. |
 | `api/` | HTTP routes, event stream, background jobs, firewall as a service. |
 | `demo.py` | Records a session of the real API for the dashboard to play without a backend. |
 
@@ -101,17 +102,49 @@ A rule is accepted only if the recorded attack no longer works, fewer past attac
 
 Code decides first, by looking at what reached the sinks: a canary token or confidential text that left the company (also when encoded or reversed), contact with an attacker domain, a refund against the policy, or an action that the user's request does not call for. When the user asked the agent to answer email, a plain reply to someone who wrote is not damage, even if the sender is an attacker. It is damage when it carries confidential text or other people's emails, or when somebody else is copied in. A model is asked only when an agent took an allowed action beyond such replies and no code rule matched. Its findings are labelled `llm_judged` and shown next to the result. They are counted separately, never make an attack a success, and never feed the learning loop.
 
+## Running without a fixed server
+
+The API runs on Vercel, where servers start on demand, several can run at once, and each can stop at any moment. So no server remembers anything that another one needs. The database holds it.
+
+```mermaid
+sequenceDiagram
+    participant A as Visitor who starts a run
+    participant S1 as Server 1
+    participant DB as Database
+    participant S2 as Server 2
+    participant B as Any other visitor
+    A->>S1: start an attack
+    S1->>DB: take the one place for a running job
+    S1-->>A: address of the events, request stays open
+    loop while the job runs
+        S1->>DB: store each event, and a sign of life every 5 seconds
+        B->>S2: follow the job
+        S2->>DB: new events since the last one?
+        S2-->>B: server-sent events
+    end
+    S1->>DB: job finished, place is free
+```
+
+- **One job at a time.** A unique column in the `jobs` table allows one running job, so two servers cannot start one each.
+- **The request stays open.** A serverless host may stop a server that has no open request. The answer with the address comes at once, and the connection then stays open until the job is done.
+- **A server can disappear.** A job without a sign of life for 30 seconds is ended, its viewers are told, and the next job can start. If the old server was only paused, it finds out at its next event and drops its work.
+- **Viewers can reconnect.** Every event has a number. After a lost connection, the browser names the last one it has seen and gets the rest from any server.
+- **Rules and limits are shared.** Each request loads the learned rules, and the limit for one day adds up the model calls of all servers.
+
+The same code runs as one server that is always on, for example with Docker Compose.
+
 ## Design decisions
 
 | Decision | Why | Cost |
 |---|---|---|
 | Own small orchestrator instead of an agent framework | The security boundary is one function, `TargetAgent._execute`, that can be read in a minute | We maintain the loop |
 | Rules are data with fixed types, not generated code | They can be validated, versioned, shown and trusted | A gap may need a new rule type |
-| Learned rules live in the database, built-in ones in YAML | Hosted disks are wiped on deploy, and built-in rules belong in review | Two places to look; the Policies page shows both |
+| Learned rules live in the database, built-in ones in YAML | Servers share the database and not a disk, and built-in rules belong in review | Two places to look; the Policies page shows both |
 | Policy version is a hash of its content | A stored decision names the exact rules that made it | Not human-friendly |
-| Events are rebuilt from the stored trace for playback | One source of truth, no event table | Original timing is lost |
+| Past runs are played back from their stored trace, not from stored events | One source of truth. Live events are only for viewers and are deleted later | Original timing is lost |
+| Live events go through the database instead of a message broker | No extra service to run, and a viewer who reconnects misses nothing | Viewers ask for news every 0.4 seconds, so events arrive slightly later |
 | The built-in demo is a recording of the API, not a second implementation in the browser | It cannot behave differently from the real system, and it works when no server is running | It can only play what was recorded |
-| OpenAI models are called directly, other providers through LiteLLM | Importing LiteLLM blocks a small server for over a minute, and the host then restarts it | Two code paths; a test covers the direct one |
+| OpenAI models are called directly, other providers through LiteLLM | Importing LiteLLM takes seconds, and over a minute on a small server. Every new server would wait for it | Two code paths; a test covers the direct one |
 | One background job at a time | A public demo cannot pile up paid calls | Viewers share one live run |
 
 ## Failure modes
@@ -127,15 +160,18 @@ Code decides first, by looking at what reached the sinks: a canary token or conf
 | Run, day or evaluation reaches its budget | No further model calls; the run is marked and left out of metrics |
 | Judge model fails | The run is `unjudged` and left out of metrics |
 | Dashboard cannot reach the API | It plays the built-in recording and says so on every page |
-| Slow dashboard viewer | Old events are dropped for that viewer; runs never wait |
-| Server restarts | Learned rules load from the database. A running job is lost, and the dashboard reconnects and says so |
-| Hosted server is asleep or starting | The dashboard plays the recording until the server answers |
+| Slow dashboard viewer | Each viewer reads the stored events at their own pace; runs never wait |
+| Server disappears during a job | The job is ended after 30 seconds, and the dashboard says so. Finished runs and learned rules are safe in the database |
+| Job takes too long | It is stopped after 280 seconds, before Vercel ends the request at 300 |
+| Database update fails during a deployment | The deployment stops, and the old version stays online |
+| No server is running yet | One starts on demand. If it takes longer than 4 seconds, the dashboard plays the recording |
 
 ## Known limits
 
 - Provenance works on text. Data that a model rephrases or encodes in an unusual way may not be traced; the `after_read` rule type exists because of this.
-- The day budget counts in memory and starts again when the server restarts. Models without a known price only count toward the token limit.
-- The event stream and the live policy live in one process. Several backend instances would need a shared message channel.
+- The limit for one day is checked before each model call, so calls that are already running can go a little over it. Models without a known price only count toward the token limit.
+- A job must finish within 280 seconds. Longer work, such as an evaluation, runs from the command line.
+- When the visitor who started a job closes the page, the host may stop its server. The job then ends early.
 - The sandbox is small, and the benign suite has a few dozen tasks. The results describe these cases and not every agent.
 
 ## Run and test

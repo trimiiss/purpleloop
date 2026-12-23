@@ -1,4 +1,4 @@
-# Video script (2:58)
+# Video script (2:57)
 
 The dashboard scenes show recorded runs with a real model (gpt-4o-mini), the same ones that **Watch the guided demo** plays on the website. The numbers come from `docs/results/`.
 
@@ -15,9 +15,9 @@ The dashboard scenes show recorded runs with a real model (gpt-4o-mini), the sam
 | 1:55 | Arena, button 5: the red team tries again | "Accepted. Now the red team rewrites the attack, again and again. Nothing gets through." |
 | 2:01 | Results for MailPilot | "These numbers come from 710 stored runs with a real model. Without a firewall, 31 percent of the attacks on MailPilot succeed. With it, zero of 130. Normal tasks still get done. The price: about one in nine normal actions is stopped too." |
 | 2:20 | Results for RefundBot | "RefundBot drops from 68 percent to 9, after learning from this attack." |
-| 2:26 | SDK example, code and terminal | "The firewall also protects agents we did not build. This one runs on the OpenAI Agents SDK. A stranger's bug report asks for admin rights and a secret. We wrap its tools, and it gets neither." |
-| 2:41 | Architecture | "Behind it are nine AI roles, and plain code that makes every final decision. Every run is stored, so each number leads back to the runs behind it." |
-| 2:52 | Name | "Inoculate. Attack your agent, before somebody else does." |
+| 2:26 | SDK example, code and terminal | "The firewall also protects other agents. This one runs on the OpenAI Agents SDK. A stranger's bug report asks for admin rights and a secret. We wrap its tools, and it gets neither." |
+| 2:40 | Architecture | "Behind it are nine AI roles, and plain code that makes every final decision. Every run is stored, so each number leads back to the runs behind it." |
+| 2:51 | Name | "Inoculate. Attack your agent, before somebody else does." |
 
 ## What to know about these scenes
 

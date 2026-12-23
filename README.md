@@ -91,7 +91,7 @@ def send_email(to: str, subject: str, body: str): ...
 
 Now every call to `send_email` is checked first. If the firewall cannot be reached, the call is blocked.
 
-[sdk/examples/triage_agent/](sdk/examples/triage_agent/) shows this on an agent that is not part of Inoculate: an issue assistant built with the OpenAI Agents SDK. A stranger's issue asks for admin rights and a deploy secret. Without the firewall it gets both, with the firewall neither. [A test](backend/tests/test_sdk_agent.py) checks this with a scripted agent model.
+[sdk/examples/triage_agent/](sdk/examples/triage_agent/) shows this on another agent: an issue assistant built with the OpenAI Agents SDK. A stranger's issue asks for admin rights and a deploy secret. Without the firewall it gets both, with the firewall neither. [A test](backend/tests/test_sdk_agent.py) checks this with a scripted agent model.
 
 ## Run it yourself
 
@@ -179,7 +179,7 @@ Tests use scripted models and cost nothing.
 | Dashboard | Next.js, TypeScript, Tailwind, Recharts | [frontend/](frontend/) |
 | Guard SDK | Python | [sdk/](sdk/) |
 | Storage | Postgres (Supabase) or SQLite, SQLAlchemy, Alembic | [backend/app/db/](backend/app/db/) |
-| Hosting | Vercel and Render | [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) |
+| Hosting | Vercel | [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) |
 
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) has the diagrams, the design decisions, what happens when something fails, and the known limits.
 
