@@ -6,6 +6,7 @@ database, so it starts without learned rules and leaves the real data alone.
 """
 
 import asyncio
+import json
 import os
 import tempfile
 from collections.abc import AsyncIterator
@@ -16,7 +17,7 @@ from typing import Any
 
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
-from pydantic import BaseModel
+from pydantic import BaseModel, TypeAdapter
 
 import app.db.models  # noqa: F401  (registers the tables)
 from app.config import BACKEND_DIR, get_settings
@@ -28,6 +29,8 @@ from app.llm import Transport
 DEMO_FILE = BACKEND_DIR.parent / "frontend" / "public" / "demo.json"
 
 GUARDED = ("static_learned", "learned")
+
+_EVENTS: TypeAdapter[list[Event]] = TypeAdapter(list[Event])
 
 
 class Job(BaseModel):
@@ -54,8 +57,7 @@ class RecordingError(Exception):
 
 
 class _Recorder:
-    def __init__(self, app: FastAPI, client: AsyncClient) -> None:
-        self._app = app
+    def __init__(self, client: AsyncClient) -> None:
         self._client = client
         self.jobs: list[Job] = []
         self.after_learning = False
@@ -68,17 +70,15 @@ class _Recorder:
     async def press(self, path: str, body: dict[str, Any]) -> Job:
         """Start a job and wait until it has finished."""
         print(f"{path} {body}", flush=True)
-        events: list[Event] = []
-        with self._app.state.lab.bus.subscribe() as stream:
-            response = await self._client.post(path, json=body)
-            if response.is_error:
-                raise RecordingError(f"{path} answered {response.status_code}: {response.text}")
-            async for event in stream:
-                events.append(event)
-                if event.kind == "job_finished":
-                    if event.error:
-                        raise RecordingError(event.error)
-                    break
+        started = await self._client.post(path, json=body)  # is open until the job has finished
+        if started.is_error:
+            raise RecordingError(f"{path} answered {started.status_code}: {started.text}")
+        stream = await self._client.get(started.headers["Location"])
+        found = [line[6:] for line in stream.text.splitlines() if line.startswith("data: ")]
+        events = _EVENTS.validate_python([json.loads(event) for event in found])
+        last = events[-1]
+        if last.kind == "job_finished" and last.error:
+            raise RecordingError(last.error)
         job = Job(path=path, body=body, after_learning=self.after_learning, events=events)
         self.jobs.append(job)
         return job
@@ -107,7 +107,7 @@ async def record(
             base_url="http://recorder",
             headers={"Authorization": f"Bearer {token}"} if token else {},
         ) as client:
-            recorder = _Recorder(app, client)
+            recorder = _Recorder(client)
             policies = await recorder.get("/api/policies")
             for attack_id in attack_ids:
                 await recorder.press("/api/attack", {"attack_id": attack_id, "profile": "off"})

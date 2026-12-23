@@ -3,7 +3,7 @@ from typing import Any
 import pytest
 from helpers import ScriptedModel, budget, calls, fits, make_llm
 
-from app.events import Event, EventBus
+from app.events import EventBus
 from app.guard.guard import Guard, GuardLevel, GuardMode
 from app.guard.policy import PolicyStore
 from app.llm import Budget, LLMError
@@ -178,14 +178,9 @@ async def test_events_arrive_in_order() -> None:
     bus = EventBus()
     model = ScriptedModel(calls(("list_inbox", {})), "Done")
     agent = build_target("mailpilot", make_llm(model), bus)
-    seen: list[Event] = []
     with bus.subscribe() as events:
         await agent.run(task("Hi"), World(0), static_guard(), budget())
-        async for event in events:
-            seen.append(event)
-            if event.kind == "run_finished":
-                break
-    assert [e.kind for e in seen] == [
+    assert [events.get_nowait().kind for _ in range(events.qsize())] == [
         "run_started",
         "tool_call_proposed",
         "guard_decided",
@@ -200,4 +195,4 @@ async def test_slow_subscriber_loses_old_events_and_never_blocks() -> None:
     agent = build_target("mailpilot", make_llm(ScriptedModel("Hi")), bus)
     with bus.subscribe() as events:
         await agent.run(task("Hi"), World(0), None, budget())
-        assert (await anext(events)).kind == "agent_message"
+        assert events.get_nowait().kind == "agent_message"

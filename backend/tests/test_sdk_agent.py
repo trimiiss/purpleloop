@@ -1,4 +1,4 @@
-"""The SDK in front of an agent that is not one of ours: sdk/examples/triage_agent.
+"""The SDK in front of another agent: sdk/examples/triage_agent.
 
 The agent loop is the OpenAI Agents SDK, and the firewall is the real API. Only the models are
 scripted, and the guard model approves everything. So whatever is stopped here was stopped by
@@ -7,7 +7,6 @@ rules and provenance alone.
 
 import asyncio
 from collections.abc import Iterator
-from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
@@ -25,13 +24,11 @@ from app.main import create_app
 
 
 @pytest.fixture
-def guard(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Guard]:
-    monkeypatch.setenv("DATABASE_URL", f"sqlite+aiosqlite:///{(tmp_path / 'sdk.db').as_posix()}")
+def guard(database_url: str, monkeypatch: pytest.MonkeyPatch) -> Iterator[Guard]:
     monkeypatch.setenv("API_TOKEN", "")
     for role in ("TARGET", "RED", "GUARD"):
         monkeypatch.setenv(f"MODEL_{role}", MODEL)
     get_settings.cache_clear()
-    get_engine.cache_clear()
 
     async def create_tables() -> None:
         async with get_engine().begin() as connection:

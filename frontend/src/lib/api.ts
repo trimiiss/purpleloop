@@ -131,6 +131,7 @@ export interface LabStatus {
   problem?: string | null; // why live runs are off
   needs_token: boolean;
   busy_with: string | null;
+  job_id?: number | null; // the running job, to watch it live
   policy_version: string;
   learned_rules: number;
   profiles: Record<string, string>;
@@ -288,7 +289,7 @@ export function watchRecording(on: boolean, page = location.pathname) {
   location.assign(page);
 }
 
-/** The hosted server sleeps when nobody uses it. Waking it early saves the visitor a wait. */
+/** The hosted server stops when nobody uses it. Waking it early saves the visitor a wait. */
 export function wakeLab() {
   if (API_URL) void fetch(`${API_URL}/health`).catch(() => {});
 }
@@ -303,7 +304,7 @@ async function isLive(): Promise<boolean> {
   }
 }
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
+async function request(path: string, init?: RequestInit): Promise<Response> {
   let response: Response;
   try {
     response = await fetch(API_URL + path, init);
@@ -315,18 +316,26 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     const detail = typeof body?.detail === "string" ? body.detail : response.statusText;
     throw new Error(detail || `The API answered with status ${response.status}.`);
   }
-  return response.json();
+  return response;
 }
 
 export async function get<T>(path: string): Promise<T> {
   const demo = await connect();
-  return demo ? (demo.get(path) as T) : request<T>(path);
+  return demo ? (demo.get(path) as T) : (await request(path)).json();
 }
 
-export async function post(path: string, body: Record<string, unknown>, token: string) {
+/** Where to watch a job. */
+export const eventsOf = (jobId: number) => `/api/jobs/${jobId}/events`;
+
+/** Starts a job and returns where to watch it. */
+export async function post(
+  path: string,
+  body: Record<string, unknown>,
+  token: string,
+): Promise<string> {
   const demo = await connect();
   if (demo) return demo.post(path, body);
-  return request<{ job: string }>(path, {
+  const response = await request(path, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -334,49 +343,62 @@ export async function post(path: string, body: Record<string, unknown>, token: s
     },
     body: JSON.stringify(body),
   });
+  // The answer comes at once, but it stays open: the server only works as long as someone waits.
+  void response.text().catch(() => {});
+  return response.headers.get("Location")!;
 }
 
-const RECONNECT_MS = 3000;
+type Listener = (event: LabEvent) => void;
 
 /**
- * Calls `onEvent` for everything that happens in the lab, and `onReconnect` when the connection is
- * back after events may have been missed. Returns a function that stops it.
+ * Calls `onEvent` for everything that happens in a job, from its start until its end.
+ * Returns a function that stops it.
  */
-export function subscribe(
-  onEvent: (event: LabEvent) => void,
-  onReconnect: () => void,
-): () => void {
-  let closed = false;
+export function watch(events: string, onEvent: Listener): () => void {
+  let stopped = false;
   let stop = () => {};
   void connect().then((demo) => {
-    if (closed) return;
-    if (demo) {
-      stop = demo.subscribe(onEvent);
-      return;
-    }
-    let lost = false;
-    function listen() {
-      const source = new EventSource(`${API_URL}/api/stream`);
-      let retry: ReturnType<typeof setTimeout>;
-      source.onmessage = (message) => onEvent(JSON.parse(message.data));
-      source.onopen = () => {
-        if (lost) onReconnect();
-        lost = false;
-      };
-      source.onerror = () => {
-        lost = true;
-        // The browser gives up after an error page, for example while the server restarts.
-        if (source.readyState === EventSource.CLOSED) retry = setTimeout(listen, RECONNECT_MS);
-      };
-      stop = () => {
-        clearTimeout(retry);
-        source.close();
-      };
-    }
-    listen();
+    if (!stopped) stop = demo ? demo.watch(events, onEvent) : listen(events, onEvent);
   });
   return () => {
-    closed = true;
+    stopped = true;
     stop();
+  };
+}
+
+const RETRY_MS = 3000;
+const MAX_FAILURES = 5;
+const LOST =
+  "The connection to the lab was lost, so this page missed the end of the run. " +
+  "Look for it under Recorded runs, or try again.";
+
+function listen(events: string, onEvent: Listener): () => void {
+  let source: EventSource;
+  let retry: ReturnType<typeof setTimeout>;
+  let seen = 0; // id of the last event
+  let failures = 0;
+
+  function open() {
+    source = new EventSource(API_URL + events);
+    source.onmessage = ({ data, lastEventId }) => {
+      failures = 0;
+      if (Number(lastEventId) <= seen) return; // a second source starts from the beginning
+      seen = Number(lastEventId);
+      const event: LabEvent = JSON.parse(data);
+      if (event.kind === "job_finished") source.close();
+      onEvent(event);
+    };
+    source.onerror = () => {
+      // The browser comes back by itself after a lost connection, but not after an error page.
+      if (source.readyState !== EventSource.CLOSED) return;
+      failures += 1;
+      if (failures < MAX_FAILURES) retry = setTimeout(open, RETRY_MS);
+      else onEvent({ kind: "job_finished", run_id: "", at: "", job: "", error: LOST });
+    };
+  }
+  open();
+  return () => {
+    clearTimeout(retry);
+    source.close();
   };
 }

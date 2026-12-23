@@ -40,6 +40,7 @@ async def run_eval(
     attacks = [a for a in load_library().values() if a.target == target][:limit]
     tasks = [t for t in load_benign_tasks().values() if t.target == target][:limit]
     guard = lab.guard(profile)
+    profile = guard.profile if guard else "off"  # without learned rules, "learned" is "full"
     config = {
         "seeds": list(range(seeds)),
         "attacks": len(attacks),

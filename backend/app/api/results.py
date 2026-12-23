@@ -6,7 +6,7 @@ from typing import Annotated, Any
 from fastapi import APIRouter, HTTPException, Query, status
 from pydantic import AfterValidator, BaseModel
 
-from app.api.deps import LabDep
+from app.api.deps import CurrentLabDep, LabDep
 from app.db.models import AttackRow, RunRow
 from app.eval.metrics import Metrics
 from app.events import Event, events_from_run
@@ -151,7 +151,7 @@ class PolicyView(BaseModel):
 
 
 @router.get("/policies")
-async def get_policies(lab: LabDep) -> PolicyView:
+async def get_policies(lab: CurrentLabDep) -> PolicyView:
     base, live = lab.base_policy.current(), lab.live_policy.current()
     rows = await lab.repository.list_learned_rules()
     return PolicyView(

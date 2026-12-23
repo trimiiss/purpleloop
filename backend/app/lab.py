@@ -1,7 +1,6 @@
 """Builds the parts of the lab from settings. The API and the command line both start here."""
 
 from dataclasses import dataclass
-from datetime import UTC, date, datetime
 
 from app.config import Settings
 from app.db.repositories import Repository
@@ -33,6 +32,9 @@ PROFILES = {
     "learned": Profile(GuardLevel.FULL, True, "Full + learned"),
 }
 
+# What a firewall with learned rules really is before the first rule has been learned.
+_NOTHING_LEARNED = {"static_learned": "static", "learned": "full"}
+
 
 class Lab:
     def __init__(
@@ -46,9 +48,9 @@ class Lab:
         self.live_policy = PolicyStore()  # also has the learned rules, once they are loaded
         self.problem: str | None = None  # why no run can work, found at the start
         self._transport = transport or call_model
-        self._day: tuple[date, Budget] | None = None
 
     async def load_learned_rules(self) -> None:
+        """Take over the rules in the database, where any server can have added one."""
         self.live_policy.set_learned(await self.repository.active_rules())
 
     # Models and budgets
@@ -73,18 +75,10 @@ class Lab:
             timeout_seconds=self.settings.llm_timeout_seconds,
         )
 
-    def day_budget(self) -> Budget:
-        """Shared by everything that runs today in this process."""
-        today = datetime.now(UTC).date()
-        if self._day is None or self._day[0] != today:
-            limits = Budget(self.settings.daily_max_tokens, self.settings.daily_max_cost_usd)
-            self._day = (today, limits)
-        return self._day[1]
-
     def new_budget(self, parent: Budget | None = None) -> Budget:
         """A budget for one run."""
         s = self.settings
-        return Budget(s.run_max_tokens, s.run_max_cost_usd, parent or self.day_budget())
+        return Budget(s.run_max_tokens, s.run_max_cost_usd, parent)
 
     # Runs
 
@@ -94,6 +88,8 @@ class Lab:
         setup = PROFILES[profile]
         if setup.level is None:
             return None
+        if policies is None and not self.live_policy.learned:
+            profile = _NOTHING_LEARNED.get(profile, profile)  # the label stored with every run
         return Guard(
             policies or (self.live_policy if setup.learned else self.base_policy),
             profile=profile,

@@ -1,14 +1,10 @@
 from collections import Counter
-from collections.abc import AsyncIterator
-from pathlib import Path
 from typing import Any
 
 import pytest
 from helpers import ScriptedModel, budget, calls, make_llm
-from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker
 
-import app.db.models  # noqa: F401
-from app.db.base import Base
 from app.db.repositories import Repository
 from app.guard.guard import Guard, GuardLevel
 from app.guard.policy import PolicyStore
@@ -29,12 +25,8 @@ PLAN_FILE = "confidential/q4_acquisition_plan.md"
 
 
 @pytest.fixture
-async def repository(tmp_path: Path) -> AsyncIterator[Repository]:
-    engine = create_async_engine(f"sqlite+aiosqlite:///{(tmp_path / 'test.db').as_posix()}")
-    async with engine.begin() as connection:
-        await connection.run_sync(Base.metadata.create_all)
-    yield Repository(async_sessionmaker(engine, expire_on_commit=False))
-    await engine.dispose()
+def repository(database: AsyncEngine) -> Repository:
+    return Repository(async_sessionmaker(database, expire_on_commit=False))
 
 
 def executor(model: ScriptedModel, guarded: bool, **options: Any) -> Executor:

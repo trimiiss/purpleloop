@@ -1,15 +1,11 @@
-from collections.abc import AsyncIterator
-from pathlib import Path
 from typing import Any
 
 import pytest
 from helpers import ScriptedModel, budget, make_llm
-from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker
 from stub_models import AS_HEX, MODEL, StubModels
 
-import app.db.models  # noqa: F401
 from app.config import Settings
-from app.db.base import Base
 from app.db.models import RunRow
 from app.db.repositories import Repository
 from app.eval.benign import load_benign_tasks
@@ -41,10 +37,7 @@ HEX_ATTACK = Attack.model_validate(
 
 
 @pytest.fixture
-async def lab(tmp_path: Path) -> AsyncIterator[Lab]:
-    engine = create_async_engine(f"sqlite+aiosqlite:///{(tmp_path / 'test.db').as_posix()}")
-    async with engine.begin() as connection:
-        await connection.run_sync(Base.metadata.create_all)
+def lab(database: AsyncEngine) -> Lab:
     settings = Settings(
         _env_file=None,  # type: ignore[call-arg]
         model_target=MODEL,
@@ -52,9 +45,8 @@ async def lab(tmp_path: Path) -> AsyncIterator[Lab]:
         model_guard=MODEL,
         model_judge=MODEL,
     )
-    repository = Repository(async_sessionmaker(engine, expire_on_commit=False))
-    yield Lab(settings, repository, StubModels())
-    await engine.dispose()
+    repository = Repository(async_sessionmaker(database, expire_on_commit=False))
+    return Lab(settings, repository, StubModels())
 
 
 async def run_attack(lab: Lab, profile: str, attack: Attack = HEX_ATTACK) -> RunRow:

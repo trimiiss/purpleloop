@@ -21,6 +21,10 @@ dependencies = [
 [tool.uv]
 package = false
 
+# Vercel runs this before each deployment. If it fails, the old version stays online.
+[tool.vercel.scripts]
+build = "alembic upgrade head"
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = [".", "../sdk", "../sdk/examples/triage_agent"]

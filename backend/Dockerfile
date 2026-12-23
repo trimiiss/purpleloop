@@ -13,5 +13,5 @@ COPY app ./app
 RUN python -m compileall -q app
 ENV PATH="/srv/.venv/bin:$PATH"
 
-# Hosting platforms such as Render set PORT.
+# Some hosting platforms set PORT.
 CMD ["sh", "-c", "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000}"]

@@ -38,9 +38,7 @@ const MAX_JOB_MS = 20_000; // long recordings play faster
 const LEARNED_KEY = "inoculate-demo-learned";
 
 export class Demo {
-  private readonly listeners = new Set<(event: LabEvent) => void>();
   private learned: boolean; // the visitor has played the learning loop
-  private playing = 0; // number of the current job; a change cancels the old one
 
   constructor(
     private readonly recording: Recording,
@@ -126,16 +124,41 @@ export class Demo {
     return this.find(path, body) !== undefined;
   }
 
-  post(path: string, body: Body): { job: string } {
+  /** Returns what `watch` needs to play the job. */
+  post(path: string, body: Body): string {
     const job = this.find(path, body);
     if (!job) throw new Error("The demo has no recording for this choice.");
-    void this.play(job);
-    return { job: path };
+    return String(this.recording.jobs.indexOf(job));
   }
 
-  subscribe(listener: (event: LabEvent) => void): () => void {
-    this.listeners.add(listener);
-    return () => this.listeners.delete(listener);
+  /** Plays a job. Returns a function that stops it. */
+  watch(index: string, onEvent: (event: LabEvent) => void): () => void {
+    const job = this.recording.jobs[Number(index)];
+    // The learning loop also runs normal tasks. The page does not show those.
+    const shown = new Set(
+      job.events
+        .filter((event) => event.kind === "attack_planned" || event.kind === "learning_started")
+        .map((event) => event.run_id),
+    );
+    const steps = job.events.filter((event) => shown.has(event.run_id)).length;
+    const pause = Math.min(STEP_MS, MAX_JOB_MS / steps);
+    let stopped = false;
+
+    const play = async () => {
+      for (const event of job.events) {
+        if (stopped) return;
+        if (event.kind === "job_finished" && job.path === "/api/learn") {
+          this.learned = true;
+          writeFlag(this.recording.recorded_at);
+        }
+        onEvent(event);
+        if (shown.has(event.run_id)) await new Promise((resolve) => setTimeout(resolve, pause));
+      }
+    };
+    void play();
+    return () => {
+      stopped = true;
+    };
   }
 
   /** Forget the learned rules. */
@@ -153,27 +176,6 @@ export class Demo {
     // other way around: what happened after learning must not appear before it.
     const now = matches.find((job) => job.after_learning === this.learned);
     return now ?? matches.find((job) => !job.after_learning);
-  }
-
-  private async play(job: Job) {
-    const mine = ++this.playing;
-    // The learning loop also runs normal tasks. The page does not show those.
-    const shown = new Set(
-      job.events
-        .filter((event) => event.kind === "attack_planned" || event.kind === "learning_started")
-        .map((event) => event.run_id),
-    );
-    const steps = job.events.filter((event) => shown.has(event.run_id)).length;
-    const pause = Math.min(STEP_MS, MAX_JOB_MS / steps);
-    for (const event of job.events) {
-      if (this.playing !== mine) return;
-      if (event.kind === "job_finished" && job.path === "/api/learn") {
-        this.learned = true;
-        writeFlag(this.recording.recorded_at);
-      }
-      this.listeners.forEach((listener) => listener(event));
-      if (shown.has(event.run_id)) await new Promise((resolve) => setTimeout(resolve, pause));
-    }
   }
 
   private visibleRuns(): RunDetail[] {

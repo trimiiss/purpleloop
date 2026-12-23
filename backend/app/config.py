@@ -33,9 +33,13 @@ class Settings(BaseSettings):
     run_max_tokens: int = 200_000
     run_max_cost_usd: float = 0.50
 
-    # Hard limits for one day, across everything this process runs. Protects a public deployment.
+    # Hard limits for one day, across everything the API does on all its servers. They protect a
+    # public deployment. The command line does not count: it has a limit for each run and each eval.
     daily_max_tokens: int = 5_000_000
     daily_max_cost_usd: float = 5
+
+    # A job of the API is stopped after this time. Vercel ends every request after 300 seconds.
+    job_max_seconds: float = 280
 
     # When set, the API only starts runs for callers that send it as a bearer token.
     api_token: str = ""

@@ -7,9 +7,10 @@ import { Damage } from "@/components/damage";
 import { RuleProposal } from "@/components/rule-proposal";
 import { Badge, Button, Loading, Notice, OutcomeBadge, Panel } from "@/components/ui";
 import {
+  eventsOf,
   get,
   post,
-  subscribe,
+  watch,
   watchRecording,
   type AttackView,
   type LabEvent,
@@ -31,6 +32,17 @@ const FIREWALL = [
 const REPLAY_STEP_MS = 700;
 const NEW_ATTACK = "new";
 
+interface Job {
+  name: string;
+  events?: string; // where to watch it, known as soon as the server has answered
+}
+
+/** The job that is running on the server right now. Someone else may have started it. */
+function runningJob(status?: LabStatus): Job | null {
+  if (!status?.busy_with || !status.job_id) return null;
+  return { name: status.busy_with, events: eventsOf(status.job_id) };
+}
+
 export function Arena() {
   const demo = useDemo();
   const status = useApi<LabStatus>("/api/status");
@@ -41,37 +53,33 @@ export function Arena() {
   const [profile, setProfile] = useState("off");
   const [attackId, setAttackId] = useState("authority-02-act");
   const [token, setToken] = useState("");
-  const [job, setJob] = useState<string | null>(null);
+  const [started, setStarted] = useState<Job | null>(null); // the job this page has started
+  const [ended, setEnded] = useState<string>(); // the events of the last job that has ended
   const [error, setError] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [replaying, setReplaying] = useState<string | null>(null);
-  const jobRef = useRef<string | null>(null); // the job this page has started
   const replayRef = useRef(0); // number of the current replay; a change cancels the old one
 
   const reloadStatus = status.reload;
   const reloadAttacks = attacks.reload;
   const reloadRecent = recent.reload;
 
+  // While someone else's job is running, this page shows it too, from its start.
+  const running = runningJob(status.data);
+  const job = started ?? (running?.events === ended ? null : running);
+  const busy = job?.name ?? null;
+  const events = job?.events;
+
   useEffect(() => {
-    function finish(problem: string | null) {
-      jobRef.current = null;
-      setJob(null);
-      setError(problem);
-      reloadStatus();
-      reloadAttacks();
-      reloadRecent();
-    }
-    async function catchUp() {
-      const { busy_with } = await get<LabStatus>("/api/status");
-      if (busy_with) return;
-      const missed =
-        "The connection to the lab was lost, so this page missed the end of the run. " +
-        "Look for it under Recorded runs, or try again.";
-      finish(jobRef.current ? missed : null);
-    }
-    function handle(event: LabEvent) {
+    if (events === undefined) return;
+    return watch(events, (event) => {
       if (event.kind === "job_finished") {
-        finish(event.error);
+        setStarted(null);
+        setEnded(events);
+        setError(event.error);
+        reloadStatus();
+        reloadAttacks();
+        reloadRecent();
         return;
       }
       if (event.kind === "attack_planned" || event.kind === "learning_started") {
@@ -80,12 +88,9 @@ export function Arena() {
         setSelectedId(null);
       }
       dispatch({ type: "event", event });
-    }
-    return subscribe(handle, () => void catchUp().catch(() => {}));
-  }, [reloadStatus, reloadAttacks, reloadRecent]);
+    });
+  }, [events, reloadStatus, reloadAttacks, reloadRecent]);
 
-  // Someone else may have started a job before this page was opened.
-  const busy = job ?? status.data?.busy_with ?? null;
   const ready = status.data?.ready ?? false;
   const locked = Boolean(busy) || !ready || (status.data?.needs_token && !token);
 
@@ -100,17 +105,16 @@ export function Arena() {
 
   async function start(name: string, path: string, body: Record<string, unknown>) {
     setError(null);
-    jobRef.current = name;
-    setJob(name);
+    setStarted({ name });
     replayRef.current += 1;
     setReplaying(null);
     if (name !== "learn") dispatch({ type: "clear" });
     try {
-      await post(path, body, token);
+      setStarted({ name, events: await post(path, body, token) });
     } catch (problem) {
-      jobRef.current = null;
-      setJob(null);
+      setStarted(null);
       setError((problem as Error).message);
+      reloadStatus(); // maybe someone else was faster
     }
   }
 

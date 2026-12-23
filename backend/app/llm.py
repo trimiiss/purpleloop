@@ -79,7 +79,7 @@ class Budget:
     def __init__(
         self, max_tokens: int, max_cost_usd: float, parent: "Budget | None" = None
     ) -> None:
-        """A `parent` caps several budgets together, for example all runs of one day."""
+        """A `parent` caps several budgets together, for example all runs of one eval."""
         self.max_tokens = max_tokens
         self.max_cost_usd = max_cost_usd
         self.usage: dict[str, Usage] = {}

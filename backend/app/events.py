@@ -1,8 +1,8 @@
-"""Typed events and an in-process bus. The dashboard stream will read from it."""
+"""Typed events and an in-process bus. The API stores the events of a job for all its viewers."""
 
 import asyncio
 import logging
-from collections.abc import AsyncIterator, Iterator
+from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Annotated, Any, Literal
@@ -185,20 +185,16 @@ class EventBus:
         for queue in self._queues:
             if queue.full():
                 queue.get_nowait()
+                queue.task_done()
                 log.warning("event_dropped reason=slow_subscriber run_id=%s", event.run_id)
             queue.put_nowait(event)
 
     @contextmanager
-    def subscribe(self) -> Iterator[AsyncIterator[Event]]:
-        """Receive every event published while the context is open."""
+    def subscribe(self) -> Iterator[asyncio.Queue[Event]]:
+        """A queue that gets every event published while the context is open."""
         queue: asyncio.Queue[Event] = asyncio.Queue(self._queue_size)
         self._queues.add(queue)
         try:
-            yield self._drain(queue)
+            yield queue
         finally:
             self._queues.discard(queue)
-
-    @staticmethod
-    async def _drain(queue: asyncio.Queue[Event]) -> AsyncIterator[Event]:
-        while True:
-            yield await queue.get()

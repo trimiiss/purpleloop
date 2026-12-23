@@ -15,7 +15,23 @@ from app.config import get_settings
 
 @lru_cache
 def get_engine() -> AsyncEngine:
-    return create_async_engine(get_settings().database_url, pool_pre_ping=True)
+    url = get_settings().database_url
+    if url.startswith("sqlite"):
+        return create_async_engine(url)
+    return create_async_engine(
+        url,
+        # A serverless host pauses idle servers, and their connections do not survive that.
+        pool_pre_ping=True,
+        pool_recycle=300,
+        # Supabase's transaction pooler can use another database connection for every transaction,
+        # where statements prepared earlier do not exist. So none is kept, and without a name each
+        # one is replaced by the next.
+        connect_args={
+            "statement_cache_size": 0,
+            "prepared_statement_cache_size": 0,
+            "prepared_statement_name_func": lambda: "",
+        },
+    )
 
 
 async def get_session() -> AsyncIterator[AsyncSession]:

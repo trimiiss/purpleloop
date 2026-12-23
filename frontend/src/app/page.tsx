@@ -163,10 +163,9 @@ export default function StartPage() {
                 happen.
               </p>
               <p>
-                We put it on an agent that is not part of Inoculate, built with the OpenAI Agents SDK.
-                It sorts bug reports. In a scripted test, a stranger&apos;s report asks for admin
-                rights and a secret. Without the firewall it gets both. With the firewall it gets
-                neither.
+                We put it on another agent, built with the OpenAI Agents SDK. It sorts bug reports. In
+                a scripted test, a stranger&apos;s report asks for admin rights and a secret. Without
+                the firewall it gets both. With the firewall it gets neither.
               </p>
               <p className="flex flex-wrap gap-x-6 gap-y-2">
                 <TextLink href={`${FILES}/sdk/README.md`}>Read the guide</TextLink>
@@ -195,7 +194,7 @@ export default function StartPage() {
             </Fact>
             <Fact name="The demo is a recording">
               It plays what the real system did, step by step. That is why it works even when our server
-              is asleep.
+              is down.
             </Fact>
           </div>
           <dl className="mt-10 grid gap-x-16 gap-y-3 border-t border-line pt-6 text-sm sm:grid-cols-[auto_1fr]">
@@ -278,7 +277,7 @@ const STACK = {
   Server: "Python, FastAPI, Pydantic, SQLAlchemy",
   Website: "Next.js, React, TypeScript, Tailwind CSS",
   Data: "PostgreSQL on Supabase, or SQLite on your own computer",
-  Hosting: "Render for the server, Vercel for the website",
+  Hosting: "Vercel for the website and the server",
   Tests: "Every change is tested on GitHub with scripted AI models, which costs nothing",
 };
 

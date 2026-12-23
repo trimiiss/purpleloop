@@ -1,11 +1,14 @@
+import asyncio
 import json
 import sqlite3
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
 import pytest
 from alembic import command
 from alembic.config import Config
+from sqlalchemy import text
 
 from app.config import BACKEND_DIR, get_settings
 from app.db.session import get_engine
@@ -20,7 +23,7 @@ def database(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     return path
 
 
-def test_migrations_match_the_models(database: Path) -> None:
+def test_migrations_match_the_models(database_url: str) -> None:
     config = Config(BACKEND_DIR / "alembic.ini")
 
     command.upgrade(config, "head")
@@ -28,6 +31,23 @@ def test_migrations_match_the_models(database: Path) -> None:
     command.check(config)  # raises if the models have changes without a migration
     get_engine.cache_clear()
     command.downgrade(config, "base")
+
+
+def test_every_table_is_closed_to_the_web_api_of_supabase(database_url: str) -> None:
+    if not database_url.startswith("postgresql"):
+        pytest.skip("Only Postgres has row level security.")
+    command.upgrade(Config(BACKEND_DIR / "alembic.ini"), "head")
+    get_engine.cache_clear()
+
+    async def open_tables() -> Sequence[str]:
+        query = """
+            SELECT relname FROM pg_class
+            WHERE relnamespace = 'public'::regnamespace AND relkind = 'r' AND NOT relrowsecurity
+        """
+        async with get_engine().connect() as connection:
+            return (await connection.scalars(text(query))).all()
+
+    assert asyncio.run(open_tables()) == []
 
 
 def test_opinions_of_the_judge_model_stop_counting_as_breaches(database: Path) -> None:

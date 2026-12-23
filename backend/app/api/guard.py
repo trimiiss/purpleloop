@@ -1,11 +1,11 @@
-"""The firewall as a service, used by the SDK to protect agents that we did not build."""
+"""The firewall as a service. The SDK uses it to protect any agent, wherever that agent runs."""
 
 from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field
 
-from app.api.deps import LabDep, require_token
+from app.api.deps import CurrentLabDep, require_token
 from app.guard.guard import Guard, GuardContext, GuardLevel
 from app.guard.policy import ArgKind, ContentRegexRule, Policy
 from app.trace import Action, ContentSpan, Decision, Source, ToolCall, Trust
@@ -84,7 +84,7 @@ def adapt_policy(policy: Policy, request: CheckRequest) -> Policy:
 
 
 @router.post("/check", dependencies=[Depends(require_token)])
-async def check(request: CheckRequest, lab: LabDep) -> Decision:
+async def check(request: CheckRequest, lab: CurrentLabDep) -> Decision:
     if request.policy != "default":
         raise HTTPException(status.HTTP_404_NOT_FOUND, "There is no policy with this name.")
     policy = adapt_policy(lab.live_policy.current(), request)

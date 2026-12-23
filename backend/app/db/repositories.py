@@ -1,7 +1,8 @@
-"""Stores runs, evals and learned rules, and answers questions about past attacks."""
+"""Stores runs, evals, learned rules and model calls, and answers questions about past attacks."""
 
 import logging
 from collections.abc import Sequence
+from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
 from pydantic import BaseModel, TypeAdapter
@@ -10,7 +11,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import defer
 
-from app.db.models import AttackRow, EvalRow, LearnedRuleRow, RunRow
+from app.db.models import AttackRow, EvalRow, LearnedRuleRow, ModelCallRow, RunRow
 from app.guard.policy import Rule
 from app.trace import AgentTrace, Breach
 from app.world.models import WorldState
@@ -211,3 +212,18 @@ class Repository:
         query = select(EvalRow).order_by(EvalRow.created_at.desc())
         async with self._sessions() as session:
             return [row for row in await session.scalars(query) if row.metrics is not None]
+
+    # Model calls
+
+    async def add_model_call(self, model: str, tokens: int, cost_usd: float | None) -> None:
+        async with self._sessions.begin() as session:
+            session.add(ModelCallRow(model=model, tokens=tokens, cost_usd=cost_usd))
+
+    async def used_since(self, start: datetime) -> tuple[int, float]:
+        """Tokens and US dollars. Models without a known price only count their tokens."""
+        query = select(func.sum(ModelCallRow.tokens), func.sum(ModelCallRow.cost_usd)).where(
+            ModelCallRow.created_at >= start
+        )
+        async with self._sessions() as session:
+            tokens, cost_usd = (await session.execute(query)).one()
+        return tokens or 0, cost_usd or 0.0

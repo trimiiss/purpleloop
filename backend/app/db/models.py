@@ -42,6 +42,31 @@ class EvalRow(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
 
 
+class JobRow(Base):
+    """A job behind one of the buttons. Every server sees it, whichever server does the work."""
+
+    __tablename__ = "jobs"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    name: Mapped[str] = mapped_column(String(16))
+    # True while the job runs, and NULL afterwards. It is unique, so the database itself makes sure
+    # that only one job runs at a time.
+    running: Mapped[bool | None] = mapped_column(Boolean, index=True, unique=True)
+    error: Mapped[str | None] = mapped_column(Text)
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    alive_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
+class JobEventRow(Base):
+    """Something that happened in a job. The dashboard follows these rows to show it live."""
+
+    __tablename__ = "job_events"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    job_id: Mapped[int] = mapped_column(ForeignKey("jobs.id"), index=True)
+    event: Mapped[dict[str, Any]] = mapped_column(JSON)
+
+
 class LearnedRuleRow(Base):
     """A rule the learning loop proposed, with the evidence for accepting or rejecting it."""
 
@@ -56,6 +81,18 @@ class LearnedRuleRow(Base):
     attack_id: Mapped[str] = mapped_column(ForeignKey("attacks.id"))
     run_id: Mapped[str] = mapped_column(ForeignKey("runs.id"))  # the run that got through
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
+class ModelCallRow(Base):
+    """What one model call has used. The daily limit adds these up."""
+
+    __tablename__ = "model_calls"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    model: Mapped[str] = mapped_column(String(128))
+    tokens: Mapped[int] = mapped_column(Integer)
+    cost_usd: Mapped[float | None] = mapped_column(Float)  # NULL when the model has no known price
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, index=True)
 
 
 class RunRow(Base):

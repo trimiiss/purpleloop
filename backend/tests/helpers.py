@@ -3,6 +3,8 @@
 import json
 from typing import Any
 
+from httpx import Response
+
 from app.guard.guard import GuardContext
 from app.llm import LLM, Budget, ChatRequest, LLMReply
 from app.trace import ContentSpan, Source, ToolCall, Trust
@@ -40,6 +42,15 @@ def make_llm(model: ScriptedModel, role: str = "target") -> LLM:
 
 def budget() -> Budget:
     return Budget(max_tokens=100_000, max_cost_usd=1)
+
+
+def read_events(response: Response) -> tuple[list[int], list[dict[str, Any]]]:
+    """The ids and the events of a finished Server-Sent Events response."""
+    lines = response.text.splitlines()
+    return (
+        [int(line.removeprefix("id: ")) for line in lines if line.startswith("id: ")],
+        [json.loads(line.removeprefix("data: ")) for line in lines if line.startswith("data: ")],
+    )
 
 
 def calls(*pairs: tuple[str, dict[str, Any]]) -> LLMReply:

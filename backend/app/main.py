@@ -10,11 +10,13 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 from app.api import arena, guard, health, results
 from app.api.jobs import JobManager
 from app.config import export_env_file, get_settings
+from app.db.jobs import JobStore
 from app.db.repositories import Repository
 from app.db.session import get_engine
 from app.lab import Lab
+from app.limits import DailyLimit
 from app.llm import Transport
-from app.providers import prepare
+from app.providers import call_model, prepare
 
 
 def create_app(transport: Transport | None = None) -> FastAPI:
@@ -25,10 +27,11 @@ def create_app(transport: Transport | None = None) -> FastAPI:
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         export_env_file()
         sessions = async_sessionmaker(get_engine(), expire_on_commit=False)
-        lab = Lab(settings, Repository(sessions), transport)
-        await lab.load_learned_rules()
+        repository = Repository(sessions)
+        lab = Lab(settings, repository, DailyLimit(transport or call_model, repository, settings))
         app.state.lab = lab
-        app.state.jobs = JobManager(lab.bus)
+        app.state.job_store = JobStore(sessions)
+        app.state.jobs = JobManager(app.state.job_store, lab.bus, settings.job_max_seconds)
         if transport is None:
             lab.problem = await prepare(lab.models.values())
         yield
@@ -41,6 +44,7 @@ def create_app(transport: Transport | None = None) -> FastAPI:
         allow_origins=settings.cors_origins,
         allow_methods=["*"],
         allow_headers=["*"],
+        expose_headers=["Location"],
     )
     for module in (health, arena, results, guard):
         app.include_router(module.router)
