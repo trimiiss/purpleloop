@@ -50,6 +50,21 @@ The backend also uses PyYAML (MIT) for policies and attacks, and python-dotenv (
 - uv and pnpm for package management
 - Docker images: `python`, `node`, `postgres` and `ghcr.io/astral-sh/uv`
 
+## Submission video
+
+The narrator is an AI voice. The music and sound effects are computed from code written for this video, so they contain no outside samples.
+
+| Tool | License | Used for |
+|---|---|---|
+| Kokoro-82M, voice `af_heart` | Apache-2.0 | Narration |
+| kokoro-onnx | MIT | Runs the voice model locally |
+| faster-whisper with Whisper `base.en` | MIT | Timing of the subtitles, check that the voice is easy to understand |
+| NumPy | BSD-3-Clause | Music, sound effects and mix |
+| python-soundfile | BSD-3-Clause | Reads and writes audio files |
+| Playwright | Apache-2.0 | Films the dashboard and draws each frame |
+| FFmpeg with x264 | GPL-2.0-or-later | Video and audio encoding |
+| Bricolage Grotesque | OFL-1.1 | Headings |
+
 ## Adapted material
 
 - `frontend/` was generated with `create-next-app` (MIT), then edited.
