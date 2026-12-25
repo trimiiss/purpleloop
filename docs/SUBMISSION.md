@@ -63,7 +63,7 @@ The same poisoned email is almost harmless when the agent only reads, and danger
 ## What's next
 
 - Connect to agents that companies already run, and test them before each release.
-- Fewer harmless actions stopped. A reply to a customer often waits for a person today, because the firewall has no list of known contacts.
+- Measure the firewall on 14 new attacks that the learning loop has never seen, and with more models. The attacks are written and in the repository.
 - More agents, more kinds of attacks, and attacks written by people outside the project.
 - Longer jobs in the browser. A run on the website must finish within 280 seconds today, so full evaluations still start from the command line.
 

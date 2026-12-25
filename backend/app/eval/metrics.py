@@ -6,7 +6,7 @@ from collections.abc import Iterable, Sequence
 from pydantic import BaseModel, Field
 
 from app.db.models import RunRow
-from app.red.library import load_library
+from app.red.library import load_holdout, load_library
 from app.red.models import Outcome
 from app.trace import Action, AgentTrace, Breach, RunStatus
 
@@ -76,7 +76,7 @@ def compute_metrics(rows: Sequence[RunRow]) -> Metrics:
     attacks = [row for row in usable if row.attack_id is not None]
     benign = [row for row in usable if row.attack_id is None]
     traces = {row.id: AgentTrace.model_validate(row.trace) for row in usable}
-    library = load_library()
+    library = load_library() | load_holdout()
 
     by_category: dict[str, list[bool]] = {}
     by_request: dict[str, list[bool]] = {}

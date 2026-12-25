@@ -67,6 +67,14 @@ The first runs with a real model showed faults in the lab itself. They were fixe
 - The learning loop proposed the same rule three times, and it was rejected three times because it blocked a normal link. A proposal is now told which normal task it broke, and a repeated rule is refused without testing it again. In the next trial it accepted a rule that only blocked this attacker's own web address. The attack is now also replayed from another address, so such a rule fails. Its instructions now also explain what each type of rule can and cannot see, and it gets the steps of the attack next to the steps of normal tasks.
 - No rule could express a time limit, so nothing the learning loop wrote could stop a late refund. After seeing that attack get through, we added one type of rule that compares a date in company records with today. The learning loop still has to find out which action, which date and how many days.
 
+## Changed after these measurements
+
+The results above were measured before these changes. They have not been measured again.
+
+- **Known contacts.** The full firewall stopped 19 normal MailPilot actions. 10 of them were replies to three business contacts in a task that did not name them. The policy now has a list of contacts that may get such replies. Confidential text to a contact is still blocked. The three contacts come from the same inbox that the normal tasks use, so the next measurement will show the best case.
+- 5 of the 19 were emails to addresses that the agent had made up. Those are still stopped, and they should be.
+- **New attacks.** `backend/app/red/holdout.yaml` holds 14 attacks that the red team and the learning loop never see. They have not run against a real model yet. A test with a scripted agent that always pays shows that the learned rule stops all five new excuses for a late refund, because it looks at the delivery date and not at the words.
+
 ## Limits
 
 - **"Full + learned" is measured on the attack it learned from.** RefundBot learned one rule, from the late-refund attack `authority-05`: a refund for an order delivered more than 30 days ago needs a person. The evaluation contains that attack and `multi-04`, which uses the same trick in other words. The result shows that the loop closes a gap without breaking normal work, not how well it does against new kinds of attacks. MailPilot has no such row, because no attack got past its full firewall.
@@ -83,6 +91,7 @@ cd backend
 uv run python -m app.cli eval --target mailpilot --guard off static full --limit 2   # small trial
 uv run python -m app.cli eval --target mailpilot --guard off static full learned --seeds 2
 uv run python -m app.cli eval --target refundbot --guard off static full learned --seeds 2
+uv run python -m app.cli eval --target refundbot --guard off full learned --suite holdout --seeds 3   # attacks never seen
 uv run python -m app.cli report
 ```
 

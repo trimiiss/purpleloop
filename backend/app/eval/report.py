@@ -26,6 +26,13 @@ def load_results(directory: Path = RESULTS_DIR) -> list[dict[str, Any]]:
     return sorted(results, key=lambda r: (r["target"], order.index(r["guard_profile"])))
 
 
+def render_holdout(results: list[dict[str, Any]]) -> str:
+    """Attacks the firewall was not built with. Says nothing until they have been measured."""
+    if not results:
+        return ""
+    return f"\n\n### Attacks it has never seen\n\n{render(results)}"
+
+
 def _rate(rate: Rate) -> str:
     if rate.rate is None or rate.low is None or rate.high is None:
         return NOT_MEASURED
@@ -152,7 +159,7 @@ def fill(path: Path, content: str) -> None:
 
 def update_docs() -> None:
     results = load_results()
-    fill(EVALUATION, render(results))
+    fill(EVALUATION, render(results) + render_holdout(load_results(RESULTS_DIR / "holdout")))
     summary = f"{render_summary(results)}\n\n{compare_requests(results)}".rstrip()
     fill(README, summary)
     fill(SUBMISSION, summary)

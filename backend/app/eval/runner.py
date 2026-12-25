@@ -15,7 +15,7 @@ from app.eval.benign import load_benign_tasks
 from app.eval.metrics import Metrics, compute_metrics
 from app.lab import Lab
 from app.llm import Budget, LLMError
-from app.red.library import load_library
+from app.red.library import SUITES
 
 log = logging.getLogger(__name__)
 
@@ -35,13 +35,15 @@ async def run_eval(
     max_cost_usd: float,
     concurrency: int = 4,
     limit: int | None = None,
+    suite: str = "library",
 ) -> EvalRow:
     """`limit` keeps the first attacks and tasks only. Such an eval is marked as partial."""
-    attacks = [a for a in load_library().values() if a.target == target][:limit]
+    attacks = [a for a in SUITES[suite]().values() if a.target == target][:limit]
     tasks = [t for t in load_benign_tasks().values() if t.target == target][:limit]
     guard = lab.guard(profile)
     profile = guard.profile if guard else "off"  # without learned rules, "learned" is "full"
     config = {
+        "suite": suite,
         "seeds": list(range(seeds)),
         "attacks": len(attacks),
         "benign_tasks": len(tasks),
@@ -100,6 +102,8 @@ def _git_commit() -> str | None:
 
 def export_eval(row: EvalRow, runs: list[RunRow], directory: Path = RESULTS_DIR) -> Path:
     """Write the metrics and the id of every run behind them. Traces stay in the database."""
+    if row.config.get("suite", "library") != "library":
+        directory = directory / row.config["suite"]
     path = directory / f"{row.target}-{row.guard_profile}.json"
     content = {
         "eval_id": row.id,

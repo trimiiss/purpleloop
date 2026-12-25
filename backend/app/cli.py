@@ -29,7 +29,7 @@ from app.learn.learner import Learner, LearningError
 from app.learn.synthesizer import rules_as_yaml
 from app.llm import LLMError
 from app.red.executor import AttackResult
-from app.red.library import load_library
+from app.red.library import SUITES, load_library
 from app.red.team import RedTeam
 from app.targets.registry import TOOLSETS
 
@@ -80,6 +80,7 @@ async def _eval(lab: Lab, args: argparse.Namespace) -> None:
             max_cost_usd=left,
             concurrency=args.concurrency,
             limit=args.limit,
+            suite=args.suite,
         )
         runs = await lab.repository.list_runs(eval_id=row.id)
         left -= sum(run.cost_usd for run in runs)
@@ -125,6 +126,10 @@ def _parser() -> argparse.ArgumentParser:
     evaluate.add_argument("--max-cost-usd", type=float, default=5, help="for the whole command")
     evaluate.add_argument("--concurrency", type=int, default=4)
     evaluate.add_argument("--limit", type=int, help="only the first N attacks and N tasks")
+
+    evaluate.add_argument(
+        "--suite", choices=list(SUITES), default="library", help="holdout: attacks never seen"
+    )
 
     demo = commands.add_parser("record-demo", help="record the demo built into the dashboard")
     ids = sorted(load_library())

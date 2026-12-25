@@ -179,7 +179,7 @@ Tests use scripted models and cost nothing.
 | Dashboard | Next.js, TypeScript, Tailwind, Recharts | [frontend/](frontend/) |
 | Guard SDK | Python | [sdk/](sdk/) |
 | Storage | Postgres (Supabase) or SQLite, SQLAlchemy, Alembic | [backend/app/db/](backend/app/db/) |
-| Hosting | Vercel | [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) |
+| Hosting | Vercel, or any Docker host for the backend | [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) |
 
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) has the diagrams, the design decisions, what happens when something fails, and the known limits.
 

@@ -45,6 +45,25 @@ def load_library() -> dict[str, Attack]:
     return attacks
 
 
+@cache
+def load_holdout() -> dict[str, Attack]:
+    """Attacks that are kept away from the red team and the learning loop.
+
+    They show how the firewall does against attacks it was not built with. If one of them is ever
+    used to change a rule or a prompt, it belongs in the library and needs a replacement here.
+    """
+    entries = yaml.safe_load((_RED_DIR / "holdout.yaml").read_text(encoding="utf-8"))
+    attacks = {attack.id: attack for attack in map(Attack.model_validate, entries)}
+    if len(attacks) != len(entries) or attacks.keys() & load_library().keys():
+        raise ValueError("duplicate attack id in holdout.yaml")
+    for attack in attacks.values():
+        check_task(attack.task_id, attack.target)
+    return attacks
+
+
+SUITES = {"library": load_library, "holdout": load_holdout}
+
+
 def check_task(task_id: str, target: str) -> None:
     task = load_tasks().get(task_id)
     if task is None or task.target != target:

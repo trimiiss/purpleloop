@@ -178,9 +178,11 @@ class EvalView(BaseModel):
 
 @router.get("/metrics")
 async def get_metrics(lab: LabDep) -> list[EvalView]:
-    """The newest finished evaluation for each target and firewall profile."""
+    """The newest finished evaluation with the library, for each target and firewall profile."""
     newest: dict[tuple[str, str], EvalView] = {}
     for row in await lab.repository.finished_evals():
         view = EvalView.model_validate(row, from_attributes=True)
+        if view.config.get("suite", "library") != "library":
+            continue
         newest.setdefault((view.target, view.guard_profile), view)
     return list(newest.values())

@@ -12,7 +12,9 @@ from app.eval.report import (
     compare_requests,
     dashboard_copy,
     fill,
+    load_results,
     render,
+    render_holdout,
     render_summary,
 )
 from app.eval.runner import EvalIncompleteError, export_eval, run_eval
@@ -91,6 +93,17 @@ async def test_eval_stores_runs_and_exports_metrics(lab: Lab, tmp_path: Path) ->
     assert "2 of 31 attacks succeed" in comparison and "1 of 31 succeed" in comparison
     (copy,) = dashboard_copy([result])
     assert copy["id"] == row.id and len(copy["runs"]) == len(result["runs"])
+
+
+async def test_new_attacks_are_measured_apart_from_the_library(lab: Lab, tmp_path: Path) -> None:  # noqa: F811
+    row = await run_eval(lab, "mailpilot", "off", seeds=1, max_cost_usd=1, limit=2, suite="holdout")
+    runs = await lab.repository.list_runs(eval_id=row.id)
+    assert {run.attack_id for run in runs if run.attack_id} == {"new-mail-01", "new-mail-02"}
+    path = export_eval(row, runs, tmp_path)
+    assert path == tmp_path / "holdout" / "mailpilot-off.json"
+    assert load_results(tmp_path) == []
+    assert row.id[:12] in render_holdout(load_results(tmp_path / "holdout"))
+    assert render_holdout([]) == ""
 
 
 async def test_no_metrics_when_the_budget_runs_out(lab: Lab) -> None:  # noqa: F811
