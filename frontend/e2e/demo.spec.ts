@@ -75,6 +75,17 @@ test("the guided tour tells the whole story without a backend", async ({ page })
   expect(errors).toEqual([]);
 });
 
+test("a sleeping lab wakes up behind the demo", async ({ page }) => {
+  await page.route(/:8765\/health/, async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 6000)); // longer than the page waits
+    await route.continue().catch(() => {}); // the page has given up on the first request
+  });
+  await page.goto("/arena");
+  await expect(page.getByText("The live lab is starting")).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByText("See the whole story in five steps")).toBeVisible();
+  await expect(page.getByText("The live lab is ready now")).toBeVisible({ timeout: 15_000 });
+});
+
 test("the other pages work without a backend", async ({ page }) => {
   await page.goto("/arena");
   await page.getByRole("button", { name: /^Play run/ }).first().click();

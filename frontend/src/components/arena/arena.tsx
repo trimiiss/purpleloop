@@ -146,12 +146,6 @@ export function Arena() {
       </div>
 
       {status.error && <Notice tone="bad">{status.error}</Notice>}
-      {status.data && !ready && (
-        <Notice tone="warn">
-          Live runs are off. {status.data.problem ?? "No AI model is configured on the server."} You
-          can still watch the guided demo and play recorded runs.
-        </Notice>
-      )}
 
       {demo && (
         <Tour
@@ -170,9 +164,20 @@ export function Arena() {
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border border-accent/50 bg-accent/5 p-4">
           <p className="min-w-0 flex-1 basis-72">
             <strong className="font-medium">New here?</strong> Watch the whole story in five steps,
-            recorded from the real system.{ready && " Below, you can run attacks live."}
+            recorded from the real system.{" "}
+            {ready && "Below, you can run attacks live."}
+            {status.data && !ready && (
+              <>
+                New live runs are paused, but you can play every recorded run below.{" "}
+                <span className="text-sm text-muted">
+                  Reason: {status.data.problem ?? "No AI model is configured on the server."}
+                </span>
+              </>
+            )}
           </p>
-          <Button onClick={() => watchRecording(true)}>Watch the guided demo</Button>
+          <Button primary={!ready} onClick={() => watchRecording(true)}>
+            Watch the guided demo
+          </Button>
         </div>
       )}
 

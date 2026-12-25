@@ -55,6 +55,21 @@ test("a recorded run can be played and inspected", async ({ page }) => {
   await snap(page, "6-run");
 });
 
+test("without a working model the arena leads to the demo", async ({ page }) => {
+  await page.route("**/api/status", async (route) => {
+    const response = await route.fetch();
+    const paused = { ...(await response.json()), ready: false, problem: "The key was refused." };
+    await route.fulfill({ response, json: paused });
+  });
+  await page.goto("/arena");
+  await expect(page.getByText("New live runs are paused")).toContainText("The key was refused.");
+  await expect(page.getByRole("button", { name: "Run attack" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: /^Play run/ }).first()).toBeEnabled();
+  await snap(page, "9-paused");
+  await page.getByRole("button", { name: "Watch the guided demo" }).click();
+  await expect(page.getByText("See the whole story in five steps")).toBeVisible();
+});
+
 test("a visitor can watch the recorded demo and come back", async ({ page }) => {
   await page.goto("/arena");
   await page.getByRole("button", { name: "Watch the guided demo" }).click();

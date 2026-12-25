@@ -261,6 +261,7 @@ export interface EvalView {
 }
 
 const CONNECT_TIMEOUT_MS = 4000;
+const WAKE_TIMEOUT_MS = 90_000; // a sleeping server on Render needs about half a minute
 let connection: Promise<Demo | null> | undefined;
 
 /** Decides once per page load: null means the live API, otherwise the demo takes its place. */
@@ -294,10 +295,16 @@ export function wakeLab() {
   if (API_URL) void fetch(`${API_URL}/health`).catch(() => {});
 }
 
+/** Waits for a server that is starting. False when it still does not answer. */
+export const waitForLab = () => answers(WAKE_TIMEOUT_MS);
+
 async function isLive(): Promise<boolean> {
-  if (!API_URL || choseRecording()) return false;
+  return Boolean(API_URL) && !choseRecording() && answers(CONNECT_TIMEOUT_MS);
+}
+
+async function answers(timeoutMs: number): Promise<boolean> {
   try {
-    const signal = AbortSignal.timeout(CONNECT_TIMEOUT_MS);
+    const signal = AbortSignal.timeout(timeoutMs);
     return (await fetch(`${API_URL}/health`, { signal })).ok;
   } catch {
     return false;
