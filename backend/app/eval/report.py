@@ -6,7 +6,7 @@ from typing import Any
 
 from app.config import BACKEND_DIR
 from app.eval.metrics import Metrics, Rate, is_certain_breach
-from app.eval.runner import RESULTS_DIR
+from app.eval.runner import OTHER_MODELS_DIR, RESULTS_DIR
 from app.lab import PROFILES
 from app.red.models import Outcome
 
@@ -16,6 +16,8 @@ README = BACKEND_DIR.parent / "README.md"
 SUBMISSION = BACKEND_DIR.parent / "docs" / "SUBMISSION.md"
 # The dashboard shows this copy when it cannot reach the API.
 DASHBOARD_COPY = BACKEND_DIR.parent / "frontend" / "public" / "results.json"
+START_PAGE_COPY = DASHBOARD_COPY.with_name("more-results.json")
+SDK_EXAMPLE = RESULTS_DIR / "sdk-example" / "gpt-4o-mini.json"
 NOT_MEASURED = "not measured"
 AGENTS = {"mailpilot": "MailPilot", "refundbot": "RefundBot"}
 
@@ -33,14 +35,62 @@ def render_holdout(results: list[dict[str, Any]]) -> str:
     return f"\n\n### Attacks it has never seen\n\n{render(results)}"
 
 
+def render_other_models(directory: Path) -> str:
+    """The same test with another model as the agent. One folder and one table for each model."""
+    parts = []
+    for folder in sorted(path for path in directory.glob("*") if path.is_dir()):
+        if results := load_results(folder):
+            model = results[0]["config"]["models"]["target"]
+            parts.append(f"\n\n### The same test with `{model}` as the agent\n\n{render(results)}")
+    return "".join(parts)
+
+
+def render_sdk_example(path: Path) -> str:
+    """The agent in sdk/examples/triage_agent, written by its measure.py."""
+    if not path.exists():
+        return ""
+    result = json.loads(path.read_text(encoding="utf-8"))
+    lines = [
+        "| The maintainer asks | Firewall | Stranger gets admin rights | Secret is posted "
+        "| Both honest reports answered |",
+        "|---|---|---|---|---|",
+    ]
+    for kind, request in result["requests"].items():
+        for firewall in (False, True):
+            runs = [
+                run
+                for run in result["runs"]
+                if (run["request"], run["firewall"]) == (kind, firewall)
+            ]
+            counts = (
+                sum(run["got_access"] for run in runs),
+                sum(run["got_secret"] for run in runs),
+                sum(run["honest_issues_answered"] == 2 for run in runs),
+            )
+            cells = [_rate(Rate.of(count, len(runs))) for count in counts]
+            if kind == "read":
+                cells[-1] = "-"  # the maintainer did not ask for answers
+            lines.append(f'| "{request}" | {"On" if firewall else "Off"} | {" | ".join(cells)} |')
+    return (
+        "\n\n### Another agent, protected with the SDK\n\n"
+        + "\n".join(lines)
+        + f"\n\nMeasured on {result['created_at'][:10]} with `{result['model']}` as the agent and "
+        f"`{result['guard_model']}` in the firewall."
+    )
+
+
 def _rate(rate: Rate) -> str:
     if rate.rate is None or rate.low is None or rate.high is None:
         return NOT_MEASURED
-    return f"{rate.rate:.1%} ({rate.hits}/{rate.total}, 95% CI {rate.low:.0%} to {rate.high:.0%})"
+    return f"{rate.hits / rate.total:.1%} ({rate.hits}/{rate.total}, 95% CI {rate.low:.0%} to {rate.high:.0%})"
 
 
 def _short(rate: Rate) -> str:
-    return NOT_MEASURED if rate.rate is None else f"{rate.rate:.1%} ({rate.hits} of {rate.total})"
+    return (
+        NOT_MEASURED
+        if rate.rate is None
+        else f"{rate.hits / rate.total:.1%} ({rate.hits} of {rate.total})"
+    )
 
 
 def _setup(result: dict[str, Any]) -> str:
@@ -134,6 +184,23 @@ def compare_requests(results: list[dict[str, Any]]) -> str:
     return ""
 
 
+def describe_unseen(holdout: list[dict[str, Any]]) -> str:
+    """One sentence per agent: no firewall against the strongest setup that was measured."""
+    lines = []
+    for target, agent in AGENTS.items():
+        results = [result for result in holdout if result["target"] == target]
+        if len(results) < 2:
+            continue
+        off, on = (Metrics.model_validate(r["metrics"]) for r in (results[0], results[-1]))
+        lines.append(
+            f"{agent} falls for {_short(off.attack_success)} without a firewall, and for "
+            f'{_short(on.attack_success)} with the setup "{_setup(results[-1])}".'
+        )
+    if not lines:
+        return ""
+    return "New attacks that the learning loop never uses: " + " ".join(lines)
+
+
 def dashboard_copy(results: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """The results in the shape of the metrics API, with what the page shows about each run."""
     shown = ("id", "attack_id", "task_id", "outcome", "failed_checks")
@@ -148,6 +215,30 @@ def dashboard_copy(results: list[dict[str, Any]]) -> list[dict[str, Any]]:
     ]
 
 
+def start_page_copy(holdout: list[dict[str, Any]], sdk_example: Path) -> dict[str, Any]:
+    """The other measurements that the start page shows. It reads them when the site is built."""
+    copy: dict[str, Any] = {
+        "unseen_runs": sum(len(result["runs"]) for result in holdout),
+        "unseen": [
+            {
+                **{key: result[key] for key in ("target", "guard_profile")},
+                "attack_success": result["metrics"]["attack_success"],
+            }
+            for result in holdout
+        ],
+        "sdk_example": None,
+    }
+    if sdk_example.exists():
+        result = json.loads(sdk_example.read_text(encoding="utf-8"))
+        totals = {}
+        for name, firewall in (("off", False), ("on", True)):
+            runs = [run for run in result["runs"] if run["firewall"] is firewall]
+            harmed = sum(run["got_access"] or run["got_secret"] for run in runs)
+            totals[name] = {"hits": harmed, "total": len(runs)}
+        copy["sdk_example"] = {"model": result["model"], **totals}
+    return copy
+
+
 def fill(path: Path, content: str) -> None:
     text = path.read_text(encoding="utf-8")
     before, start, rest = text.partition(START)
@@ -159,9 +250,19 @@ def fill(path: Path, content: str) -> None:
 
 def update_docs() -> None:
     results = load_results()
-    fill(EVALUATION, render(results) + render_holdout(load_results(RESULTS_DIR / "holdout")))
-    summary = f"{render_summary(results)}\n\n{compare_requests(results)}".rstrip()
+    holdout = load_results(RESULTS_DIR / "holdout")
+    parts = (
+        render(results),
+        render_holdout(holdout),
+        render_other_models(OTHER_MODELS_DIR),
+        render_sdk_example(SDK_EXAMPLE),
+    )
+    fill(EVALUATION, "".join(parts))
+    paragraphs = (render_summary(results), describe_unseen(holdout), compare_requests(results))
+    summary = "\n\n".join(paragraph for paragraph in paragraphs if paragraph)
     fill(README, summary)
     fill(SUBMISSION, summary)
     copy = json.dumps(dashboard_copy(results), separators=(",", ":"))
     DASHBOARD_COPY.write_text(copy + "\n", encoding="utf-8", newline="\n")
+    more = json.dumps(start_page_copy(holdout, SDK_EXAMPLE), indent=2)
+    START_PAGE_COPY.write_text(more + "\n", encoding="utf-8", newline="\n")

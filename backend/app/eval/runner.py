@@ -20,6 +20,7 @@ from app.red.library import SUITES
 log = logging.getLogger(__name__)
 
 RESULTS_DIR = BACKEND_DIR.parent / "docs" / "results"
+OTHER_MODELS_DIR = RESULTS_DIR / "other-models"  # one folder for each agent model
 
 
 class EvalIncompleteError(Exception):

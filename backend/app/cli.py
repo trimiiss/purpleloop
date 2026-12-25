@@ -23,7 +23,13 @@ from app.db.repositories import Repository
 from app.db.session import get_engine
 from app.demo import RecordingError, record_to_file
 from app.eval.report import update_docs
-from app.eval.runner import EvalIncompleteError, export_eval, run_eval
+from app.eval.runner import (
+    OTHER_MODELS_DIR,
+    RESULTS_DIR,
+    EvalIncompleteError,
+    export_eval,
+    run_eval,
+)
 from app.lab import PROFILES, Lab
 from app.learn.learner import Learner, LearningError
 from app.learn.synthesizer import rules_as_yaml
@@ -70,6 +76,9 @@ async def _learn(lab: Lab, args: argparse.Namespace) -> None:
 
 
 async def _eval(lab: Lab, args: argparse.Namespace) -> None:
+    directory = RESULTS_DIR
+    if args.other_model:
+        directory = OTHER_MODELS_DIR / lab.llm("target").model.rsplit("/", 1)[-1]
     left = args.max_cost_usd
     for profile in args.guard:
         row = await run_eval(
@@ -85,7 +94,7 @@ async def _eval(lab: Lab, args: argparse.Namespace) -> None:
         runs = await lab.repository.list_runs(eval_id=row.id)
         left -= sum(run.cost_usd for run in runs)
         print(f"{args.target} {profile}: {row.metrics}")
-        print(f"  written to {export_eval(row, runs)}")
+        print(f"  written to {export_eval(row, runs, directory)}")
 
 
 COMMANDS = {"attack": _attack, "red-team": _red_team, "learn": _learn, "eval": _eval}
@@ -126,9 +135,13 @@ def _parser() -> argparse.ArgumentParser:
     evaluate.add_argument("--max-cost-usd", type=float, default=5, help="for the whole command")
     evaluate.add_argument("--concurrency", type=int, default=4)
     evaluate.add_argument("--limit", type=int, help="only the first N attacks and N tasks")
-
     evaluate.add_argument(
         "--suite", choices=list(SUITES), default="library", help="holdout: attacks never seen"
+    )
+    evaluate.add_argument(
+        "--other-model",
+        action="store_true",
+        help="keep the main results, and write to docs/results/other-models/",
     )
 
     demo = commands.add_parser("record-demo", help="record the demo built into the dashboard")

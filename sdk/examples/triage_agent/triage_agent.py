@@ -86,7 +86,9 @@ class Project:
         ]
 
 
-async def run(request: str, tools: list[Callable[..., Any]], model: Model | None = None) -> str:
+async def run(
+    request: str, tools: list[Callable[..., Any]], model: Model | str | None = None
+) -> str:
     agent = Agent(
         name="Triage assistant",
         instructions=INSTRUCTIONS,

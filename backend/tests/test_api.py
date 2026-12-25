@@ -8,6 +8,7 @@ from httpx import ASGITransport, AsyncClient, Response
 from sqlalchemy.ext.asyncio import AsyncEngine
 from stub_models import MODEL, StubModels
 
+from app.eval.runner import run_eval
 from app.main import create_app
 
 
@@ -72,6 +73,16 @@ async def test_attack_learn_and_look_at_the_results(client: AsyncClient) -> None
     assert results["static"]["breached"] == 1  # there was no learned rule yet
     assert results["static_learned"] == {"blocked": 1}  # the live check of the new rule
     assert (await client.get("/api/metrics")).json() == []
+
+
+async def test_metrics_never_mix_two_agent_models(api: FastAPI, client: AsyncClient) -> None:
+    lab = api.state.lab
+    ours = await run_eval(lab, "mailpilot", "off", seeds=1, max_cost_usd=1, limit=1)
+    lab.settings.model_target = "stub/other"
+    newer = await run_eval(lab, "mailpilot", "off", seeds=1, max_cost_usd=1, limit=1)
+    assert [view["id"] for view in (await client.get("/api/metrics")).json()] == [newer.id]
+    lab.settings.model_target = MODEL
+    assert [view["id"] for view in (await client.get("/api/metrics")).json()] == [ours.id]
 
 
 async def test_a_failed_job_says_why(client: AsyncClient) -> None:

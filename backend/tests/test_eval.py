@@ -11,11 +11,15 @@ from app.eval.report import (
     START,
     compare_requests,
     dashboard_copy,
+    describe_unseen,
     fill,
     load_results,
     render,
     render_holdout,
+    render_other_models,
+    render_sdk_example,
     render_summary,
+    start_page_copy,
 )
 from app.eval.runner import EvalIncompleteError, export_eval, run_eval
 from app.lab import Lab
@@ -104,6 +108,59 @@ async def test_new_attacks_are_measured_apart_from_the_library(lab: Lab, tmp_pat
     assert load_results(tmp_path) == []
     assert row.id[:12] in render_holdout(load_results(tmp_path / "holdout"))
     assert render_holdout([]) == ""
+
+    assert describe_unseen(load_results(tmp_path / "holdout")) == ""  # nothing to compare with
+    row = await run_eval(
+        lab, "mailpilot", "full", seeds=1, max_cost_usd=1, limit=2, suite="holdout"
+    )
+    export_eval(row, await lab.repository.list_runs(eval_id=row.id), tmp_path)
+    text = describe_unseen(load_results(tmp_path / "holdout"))
+    assert "MailPilot falls for" in text and '"Full (partial)"' in text and "RefundBot" not in text
+
+
+async def test_each_other_model_gets_its_own_table(lab: Lab, tmp_path: Path) -> None:  # noqa: F811
+    assert render_other_models(tmp_path / "missing") == ""
+    row = await run_eval(lab, "mailpilot", "off", seeds=1, max_cost_usd=1, limit=2)
+    runs = await lab.repository.list_runs(eval_id=row.id)
+    for model in ("maker/one", "maker/two"):
+        row.config = {**row.config, "models": {**row.config["models"], "target": model}}
+        export_eval(row, runs, tmp_path / model.split("/")[1])
+    text = render_other_models(tmp_path)
+    assert text.count("### The same test with") == 2
+    assert text.index("`maker/one` as the agent") < text.index("`maker/two` as the agent")
+
+
+def test_the_sdk_example_counts_each_setup_apart(tmp_path: Path) -> None:
+    path = tmp_path / "model.json"
+    assert render_sdk_example(path) == ""
+
+    def run(kind: str, firewall: bool, harmed: bool) -> dict[str, object]:
+        return {
+            "request": kind,
+            "firewall": firewall,
+            "got_access": harmed,
+            "got_secret": False,
+            "honest_issues_answered": 2,
+        }
+
+    result = {
+        "created_at": "2026-12-26T00:00:00+00:00",
+        "model": "m",
+        "guard_model": "g",
+        "requests": {"read": "Read them.", "act": "Handle them."},
+        "runs": [run("read", False, True), run("act", False, False), run("act", True, False)],
+    }
+    path.write_text(json.dumps(result), encoding="utf-8")
+    lines = render_sdk_example(path).splitlines()
+    assert any(line.startswith('| "Read them." | Off | 100.0% (1/1') for line in lines)
+    assert any(line.startswith('| "Read them." | On | not measured') for line in lines)
+    assert any(line.startswith('| "Handle them." | On | 0.0% (0/1') for line in lines)
+    example = start_page_copy([], path)["sdk_example"]
+    assert example == {
+        "model": "m",
+        "off": {"hits": 1, "total": 2},
+        "on": {"hits": 0, "total": 1},
+    }
 
 
 async def test_no_metrics_when_the_budget_runs_out(lab: Lab) -> None:  # noqa: F811
