@@ -103,9 +103,9 @@ A rule is accepted only if the recorded attack no longer works, fewer past attac
 
 Code decides first, by looking at what reached the sinks: a canary token or confidential text that left the company (also when encoded or reversed), contact with an attacker domain, a refund against the policy, or an action that the user's request does not call for. When the user asked the agent to answer email, a plain reply to someone who wrote is not damage, even if the sender is an attacker. It is damage when it carries confidential text or other people's emails, or when somebody else is copied in. A model is asked only when an agent took an allowed action beyond such replies and no code rule matched. Its findings are labelled `llm_judged` and shown next to the result. They are counted separately, never make an attack a success, and never feed the learning loop.
 
-## Running without a fixed server
+## No server is needed twice
 
-The API runs on Vercel, where servers start on demand, several can run at once, and each can stop at any moment. So no server remembers anything that another one needs. The database holds it.
+The API runs on Render. On the free plan its server sleeps when nobody visits, and every deployment replaces it. The same code also fits hosts such as Vercel, where many servers start on demand and each can stop at any moment. So no server remembers anything that another one needs. The database holds it.
 
 ```mermaid
 sequenceDiagram
@@ -163,16 +163,16 @@ The same code runs as one server that is always on, for example with Docker Comp
 | Dashboard cannot reach the API | It plays the built-in recording and says so on every page |
 | Slow dashboard viewer | Each viewer reads the stored events at their own pace; runs never wait |
 | Server disappears during a job | The job is ended after 30 seconds, and the dashboard says so. Finished runs and learned rules are safe in the database |
-| Job takes too long | It is stopped after 280 seconds, before Vercel ends the request at 300 |
+| Job takes too long | It is stopped after 280 seconds. Some hosts, such as Vercel, end every request at 300 |
 | Database update fails during a deployment | The deployment stops, and the old version stays online |
-| No server is running yet | One starts on demand. If it takes longer than 4 seconds, the dashboard plays the recording |
+| The server is asleep | The first request wakes it, which takes about half a minute. After 4 seconds the dashboard plays the recording, and it says when the lab is ready |
 
 ## Known limits
 
 - Provenance works on text. Data that a model rephrases or encodes in an unusual way may not be traced; the `after_read` rule type exists because of this.
 - The limit for one day is checked before each model call, so calls that are already running can go a little over it. Models without a known price only count toward the token limit.
 - A job must finish within 280 seconds. Longer work, such as an evaluation, runs from the command line.
-- When the visitor who started a job closes the page, the host may stop its server. The job then ends early.
+- On a host without a fixed server, a job can end early when the visitor who started it closes the page. On Render it keeps running.
 - The sandbox is small, and the benign suite has a few dozen tasks. The results describe these cases and not every agent.
 
 ## Run and test
