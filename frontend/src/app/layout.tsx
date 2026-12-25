@@ -7,9 +7,14 @@ import "./globals.css";
 
 const display = Bricolage_Grotesque({ subsets: ["latin"], variable: "--font-bricolage" });
 
+const description = "Attack your AI agent, defend it, and learn from every breach.";
+
 export const metadata: Metadata = {
   title: { default: "Inoculate", template: "%s | Inoculate" },
-  description: "Attack your AI agent, defend it, and learn from every breach.",
+  description,
+  // The picture for shared links is opengraph-image.png.
+  openGraph: { title: "Inoculate", description, siteName: "Inoculate", type: "website" },
+  twitter: { card: "summary_large_image" },
 };
 
 /** A small dose of the attack, held inside a shield. The same drawing as in icon.svg. */

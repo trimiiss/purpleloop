@@ -39,6 +39,7 @@ The backend also uses PyYAML (MIT) for policies and attacks, and python-dotenv (
 | React, React DOM | MIT | User interface |
 | Recharts | MIT | Charts |
 | Bricolage Grotesque (Google Fonts) | OFL-1.1 | Font of the headings |
+| Inter (Google Fonts) | OFL-1.1 | Text in the preview image for shared links |
 | Tailwind CSS, @tailwindcss/turbopack | MIT | Styling |
 | TypeScript | Apache-2.0 | Type checking |
 | ESLint | MIT | Linting |
