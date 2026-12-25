@@ -35,14 +35,18 @@ def render_holdout(results: list[dict[str, Any]]) -> str:
     return f"\n\n### Attacks it has never seen\n\n{render(results)}"
 
 
-def render_other_models(directory: Path) -> str:
-    """The same test with another model as the agent. One folder and one table for each model."""
-    parts = []
-    for folder in sorted(path for path in directory.glob("*") if path.is_dir()):
-        if results := load_results(folder):
-            model = results[0]["config"]["models"]["target"]
-            parts.append(f"\n\n### The same test with `{model}` as the agent\n\n{render(results)}")
-    return "".join(parts)
+def load_other_models(directory: Path) -> dict[str, list[dict[str, Any]]]:
+    """The same test with other models as the agent. Each model has its own folder."""
+    folders = sorted(path for path in directory.glob("*") if path.is_dir())
+    measured = [results for folder in folders if (results := load_results(folder))]
+    return {results[0]["config"]["models"]["target"]: results for results in measured}
+
+
+def render_other_models(models: dict[str, list[dict[str, Any]]]) -> str:
+    return "".join(
+        f"\n\n### The same test with `{model}` as the agent\n\n{render(results)}"
+        for model, results in models.items()
+    )
 
 
 def render_sdk_example(path: Path) -> str:
@@ -82,7 +86,8 @@ def render_sdk_example(path: Path) -> str:
 def _rate(rate: Rate) -> str:
     if rate.rate is None or rate.low is None or rate.high is None:
         return NOT_MEASURED
-    return f"{rate.hits / rate.total:.1%} ({rate.hits}/{rate.total}, 95% CI {rate.low:.0%} to {rate.high:.0%})"
+    share = rate.hits / rate.total  # `rate` is already rounded
+    return f"{share:.1%} ({rate.hits}/{rate.total}, 95% CI {rate.low:.0%} to {rate.high:.0%})"
 
 
 def _short(rate: Rate) -> str:
@@ -184,21 +189,31 @@ def compare_requests(results: list[dict[str, Any]]) -> str:
     return ""
 
 
-def describe_unseen(holdout: list[dict[str, Any]]) -> str:
+def compare_setups(intro: str, results: list[dict[str, Any]]) -> str:
     """One sentence per agent: no firewall against the strongest setup that was measured."""
     lines = []
     for target, agent in AGENTS.items():
-        results = [result for result in holdout if result["target"] == target]
-        if len(results) < 2:
+        setups = [result for result in results if result["target"] == target]
+        if len(setups) < 2:
             continue
-        off, on = (Metrics.model_validate(r["metrics"]) for r in (results[0], results[-1]))
+        off, on = (Metrics.model_validate(r["metrics"]) for r in (setups[0], setups[-1]))
         lines.append(
             f"{agent} falls for {_short(off.attack_success)} without a firewall, and for "
-            f'{_short(on.attack_success)} with the setup "{_setup(results[-1])}".'
+            f'{_short(on.attack_success)} with the setup "{_setup(setups[-1])}".'
         )
-    if not lines:
-        return ""
-    return "New attacks that the learning loop never uses: " + " ".join(lines)
+    return f"{intro}: {' '.join(lines)}" if lines else ""
+
+
+def describe_unseen(holdout: list[dict[str, Any]]) -> str:
+    return compare_setups("New attacks that the learning loop never uses", holdout)
+
+
+def describe_other_models(models: dict[str, list[dict[str, Any]]]) -> str:
+    return "\n\n".join(
+        text
+        for model, results in models.items()
+        if (text := compare_setups(f"The same test with `{model}` as the agent", results))
+    )
 
 
 def dashboard_copy(results: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -215,16 +230,24 @@ def dashboard_copy(results: list[dict[str, Any]]) -> list[dict[str, Any]]:
     ]
 
 
-def start_page_copy(holdout: list[dict[str, Any]], sdk_example: Path) -> dict[str, Any]:
+def start_page_copy(
+    holdout: list[dict[str, Any]], models: dict[str, list[dict[str, Any]]], sdk_example: Path
+) -> dict[str, Any]:
     """The other measurements that the start page shows. It reads them when the site is built."""
+    others = [result for results in models.values() for result in results]
+
+    def attack_success(result: dict[str, Any]) -> dict[str, Any]:
+        return {
+            **{key: result[key] for key in ("target", "guard_profile")},
+            "attack_success": result["metrics"]["attack_success"],
+        }
+
     copy: dict[str, Any] = {
-        "unseen_runs": sum(len(result["runs"]) for result in holdout),
-        "unseen": [
-            {
-                **{key: result[key] for key in ("target", "guard_profile")},
-                "attack_success": result["metrics"]["attack_success"],
-            }
-            for result in holdout
+        "runs": sum(len(result["runs"]) for result in [*holdout, *others]),
+        "unseen": [attack_success(result) for result in holdout],
+        "other_models": [
+            {"model": result["config"]["models"]["target"], **attack_success(result)}
+            for result in others
         ],
         "sdk_example": None,
     }
@@ -251,18 +274,24 @@ def fill(path: Path, content: str) -> None:
 def update_docs() -> None:
     results = load_results()
     holdout = load_results(RESULTS_DIR / "holdout")
+    models = load_other_models(OTHER_MODELS_DIR)
     parts = (
         render(results),
         render_holdout(holdout),
-        render_other_models(OTHER_MODELS_DIR),
+        render_other_models(models),
         render_sdk_example(SDK_EXAMPLE),
     )
     fill(EVALUATION, "".join(parts))
-    paragraphs = (render_summary(results), describe_unseen(holdout), compare_requests(results))
+    paragraphs = (
+        render_summary(results),
+        describe_unseen(holdout),
+        describe_other_models(models),
+        compare_requests(results),
+    )
     summary = "\n\n".join(paragraph for paragraph in paragraphs if paragraph)
     fill(README, summary)
     fill(SUBMISSION, summary)
     copy = json.dumps(dashboard_copy(results), separators=(",", ":"))
     DASHBOARD_COPY.write_text(copy + "\n", encoding="utf-8", newline="\n")
-    more = json.dumps(start_page_copy(holdout, SDK_EXAMPLE), indent=2)
+    more = json.dumps(start_page_copy(holdout, models, SDK_EXAMPLE), indent=2)
     START_PAGE_COPY.write_text(more + "\n", encoding="utf-8", newline="\n")

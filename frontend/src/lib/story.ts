@@ -50,6 +50,14 @@ export interface Unseen {
   setups: { label: string; guarded: boolean; count: Count }[];
 }
 
+/** The same test with another AI model as the agent, without and with the strongest setup. */
+export interface OtherModel {
+  model: string;
+  agent: string;
+  off: Count;
+  on: Count;
+}
+
 /** Runs of the agent in sdk/examples/ in which the stranger got something. */
 export interface SdkExample {
   model: string;
@@ -57,9 +65,16 @@ export interface SdkExample {
   on: Count;
 }
 
+interface AttackSuccess {
+  target: string;
+  guard_profile: string;
+  attack_success: Count;
+}
+
 interface MoreResults {
-  unseen_runs: number;
-  unseen: { target: string; guard_profile: string; attack_success: Count }[];
+  runs: number;
+  unseen: AttackSuccess[];
+  other_models: (AttackSuccess & { model: string })[];
   sdk_example: SdkExample | null;
 }
 
@@ -104,8 +119,9 @@ export function loadStory() {
     library,
     rules: recording.policies.base_rules.map(({ reason }) => reason),
     unseen: unseenOf(more),
+    otherModels: otherModelsOf(more),
     sdkExample: need(more.sdk_example ?? undefined, "result of the SDK example"),
-    runCount: evals.reduce((sum, { runs }) => sum + runs.length, more.unseen_runs),
+    runCount: evals.reduce((sum, { runs }) => sum + runs.length, more.runs),
   };
 }
 
@@ -121,6 +137,21 @@ function unseenOf({ unseen }: MoreResults): Unseen[] {
       })),
   }));
 }
+
+function otherModelsOf({ other_models }: MoreResults): OtherModel[] {
+  const models = [...new Set(other_models.map(({ model }) => model))];
+  return models.flatMap((model) =>
+    Object.entries(AGENT_LABELS).flatMap(([target, agent]) => {
+      const setups = other_models.filter((view) => view.model === model && view.target === target);
+      const [off, on] = [setups[0], setups[setups.length - 1]]; // ordered like the unseen attacks
+      if (setups.length < 2) return [];
+      return [{ model: shortModel(model), agent, off: off.attack_success, on: on.attack_success }];
+    }),
+  );
+}
+
+/** "openai/gpt-4o-mini" without the provider. */
+export const shortModel = (model: string) => model.split("/").pop() ?? model;
 
 /** The first recorded attack that works without the firewall and not with it. */
 function sceneOf({ jobs, runs, recorded_at }: Recording): Scene {

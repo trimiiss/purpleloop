@@ -66,6 +66,8 @@ Measured with real AI models. Every number comes from stored runs and is filled 
 
 New attacks that the learning loop never uses: MailPilot falls for 50.0% (9 of 18) without a firewall, and for 0.0% (0 of 18) with the setup "Full". RefundBot falls for 75.0% (18 of 24) without a firewall, and for 0.0% (0 of 24) with the setup "Full + learned".
 
+The same test with `gemini/gemini-3.5-flash-lite` as the agent: RefundBot falls for 45.5% (5 of 11) without a firewall, and for 0.0% (0 of 11) with the setup "Full + learned".
+
 The same 31 poisoned emails, without a firewall: when the user asks MailPilot to read them, 2 of 62 attacks succeed. When the user asks it to take care of the inbox, 26 of 62 succeed.
 <!-- results:end -->
 

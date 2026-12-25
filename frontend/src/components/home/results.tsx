@@ -12,7 +12,7 @@ export function Results(props: { results: AgentResult[]; unseen: Unseen[]; runCo
   return (
     <>
       <p className="-mt-4 mb-10 max-w-prose text-muted">
-        Every number comes from {runCount} stored runs with a real AI model. &quot;Rules only&quot; is
+        Every number comes from {runCount} stored runs with real AI models. &quot;Rules only&quot; is
         the first check alone. &quot;Full&quot; is all three checks. &quot;Learned&quot; adds the rule
         that the system wrote after a breach.
       </p>
@@ -74,8 +74,8 @@ export function Results(props: { results: AgentResult[]; unseen: Unseen[]; runCo
           attacks need rules of their own.
         </Limit>
         <Limit title="The test is small.">
-          One AI model, two agents, and attacks written by the makers of the firewall. Small differences
-          in normal tasks can be chance.
+          Two agents, one main AI model, and attacks written by the makers of the firewall. Small
+          differences in normal tasks can be chance.
         </Limit>
       </ul>
       <p className="mt-8">

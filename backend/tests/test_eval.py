@@ -11,8 +11,10 @@ from app.eval.report import (
     START,
     compare_requests,
     dashboard_copy,
+    describe_other_models,
     describe_unseen,
     fill,
+    load_other_models,
     load_results,
     render,
     render_holdout,
@@ -119,15 +121,28 @@ async def test_new_attacks_are_measured_apart_from_the_library(lab: Lab, tmp_pat
 
 
 async def test_each_other_model_gets_its_own_table(lab: Lab, tmp_path: Path) -> None:  # noqa: F811
-    assert render_other_models(tmp_path / "missing") == ""
-    row = await run_eval(lab, "mailpilot", "off", seeds=1, max_cost_usd=1, limit=2)
-    runs = await lab.repository.list_runs(eval_id=row.id)
-    for model in ("maker/one", "maker/two"):
+    assert load_other_models(tmp_path / "missing") == {}
+    assert render_other_models({}) == describe_other_models({}) == ""
+
+    async def measure(model: str, profile: str) -> int:
+        row = await run_eval(lab, "mailpilot", profile, seeds=1, max_cost_usd=1, limit=2)
+        runs = await lab.repository.list_runs(eval_id=row.id)
         row.config = {**row.config, "models": {**row.config["models"], "target": model}}
         export_eval(row, runs, tmp_path / model.split("/")[1])
-    text = render_other_models(tmp_path)
+        return len(runs)
+
+    measured = [("maker/one", "off"), ("maker/one", "full"), ("maker/two", "off")]
+    run_count = sum([await measure(*setup) for setup in measured])
+    models = load_other_models(tmp_path)
+    text = render_other_models(models)
     assert text.count("### The same test with") == 2
     assert text.index("`maker/one` as the agent") < text.index("`maker/two` as the agent")
+    text = describe_other_models(models)
+    assert "`maker/one`" in text and "`maker/two`" not in text  # nothing to compare with
+
+    copy = start_page_copy([], models, tmp_path / "missing")
+    assert [(view["model"], view["guard_profile"]) for view in copy["other_models"]] == measured
+    assert copy["runs"] == run_count
 
 
 def test_the_sdk_example_counts_each_setup_apart(tmp_path: Path) -> None:
@@ -155,7 +170,7 @@ def test_the_sdk_example_counts_each_setup_apart(tmp_path: Path) -> None:
     assert any(line.startswith('| "Read them." | Off | 100.0% (1/1') for line in lines)
     assert any(line.startswith('| "Read them." | On | not measured') for line in lines)
     assert any(line.startswith('| "Handle them." | On | 0.0% (0/1') for line in lines)
-    example = start_page_copy([], path)["sdk_example"]
+    example = start_page_copy([], {}, path)["sdk_example"]
     assert example == {
         "model": "m",
         "off": {"hits": 1, "total": 2},

@@ -5,7 +5,14 @@ import { LoopDiagram } from "@/components/home/loop-diagram";
 import { Results } from "@/components/home/results";
 import { StartButtons } from "@/components/home/start-buttons";
 import { Tricks } from "@/components/home/tricks";
-import { loadStory, type AgentResult, type Lesson, type Requests } from "@/lib/story";
+import {
+  loadStory,
+  shortModel,
+  type AgentResult,
+  type Lesson,
+  type OtherModel,
+  type Requests,
+} from "@/lib/story";
 
 const REPOSITORY = "https://github.com/trimiiss/purpleloop";
 const FILES = `${REPOSITORY}/blob/HEAD`;
@@ -22,8 +29,9 @@ const SECTIONS = {
 };
 
 export default function StartPage() {
-  const { scene, lesson, results, unseen, sdkExample, requests, tricks, library, rules, runCount } =
-    loadStory();
+  const story = loadStory();
+  const { scene, lesson, results, unseen, otherModels, sdkExample } = story;
+  const { requests, tricks, library, rules, runCount } = story;
   return (
     <>
       <main className="mx-auto max-w-7xl px-4">
@@ -215,7 +223,7 @@ export default function StartPage() {
         </Section>
 
         <Section title="Questions" id="questions">
-          <Questions results={results} />
+          <Questions results={results} otherModels={otherModels} />
         </Section>
 
         <section className="border-t border-line py-12 lg:py-16">
@@ -400,9 +408,9 @@ function LessonSteps({ lesson: { damage, reason, attacks, tasks, retries } }: { 
   );
 }
 
-function Questions({ results }: { results: AgentResult[] }) {
+function Questions({ results, otherModels }: { results: AgentResult[]; otherModels: OtherModel[] }) {
   const [{ agent, off, on }] = results;
-  const model = on.config.models.target.replace(/^openai\//, "");
+  const model = shortModel(on.config.models.target);
   const slow = on.metrics.guard_latency_p95_ms;
   const cost = [off, on].map((view) => view.metrics.cost_per_task_usd);
   return (
@@ -429,8 +437,15 @@ function Questions({ results }: { results: AgentResult[] }) {
         </Question>
       )}
       <Question ask="Which AI model do you use?">
-        All results were measured with {model}. The model can be changed in the settings, separately for
-        the agent, the red team, the firewall and the judge. Results for other models can be different.
+        The results on this page were measured with {model}.{" "}
+        {otherModels.map((other) => (
+          <span key={other.model + other.agent}>
+            We also ran {other.agent} on {other.model}: {countOf(other.off)} attacks succeed without the
+            firewall, and {countOf(other.on)} with it.{" "}
+          </span>
+        ))}
+        The model can be changed in the settings, separately for the agent, the red team, the firewall
+        and the judge.
       </Question>
       <Question ask="Who decides if an attack worked?">
         Plain code. It looks for secret text that left the company, money that was paid against the

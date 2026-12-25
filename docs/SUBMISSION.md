@@ -37,6 +37,8 @@ In the demo, an email assistant is asked to take care of the inbox. One email hi
 
 New attacks that the learning loop never uses: MailPilot falls for 50.0% (9 of 18) without a firewall, and for 0.0% (0 of 18) with the setup "Full". RefundBot falls for 75.0% (18 of 24) without a firewall, and for 0.0% (0 of 24) with the setup "Full + learned".
 
+The same test with `gemini/gemini-3.5-flash-lite` as the agent: RefundBot falls for 45.5% (5 of 11) without a firewall, and for 0.0% (0 of 11) with the setup "Full + learned".
+
 The same 31 poisoned emails, without a firewall: when the user asks MailPilot to read them, 2 of 62 attacks succeed. When the user asks it to take care of the inbox, 26 of 62 succeed.
 <!-- results:end -->
 
@@ -65,10 +67,10 @@ What the user asks for changes everything. For our email assistant, the same poi
 ## What's next
 
 - Connect to agents that companies already run, and test them before each release.
-- Measure more models as the agent, and larger ones.
+- Measure larger models as the agent, and both agents on each model.
 - More agents, more kinds of attacks, and attacks written by people outside the project.
 - Longer jobs in the browser. A run on the website must finish within 280 seconds today, so full evaluations still start from the command line.
 
 ## Built with
 
-Python, FastAPI, Pydantic, SQLAlchemy, LiteLLM, OpenAI, Next.js, React, TypeScript, Tailwind CSS, Recharts, Supabase, Render, Vercel, Docker
+Python, FastAPI, Pydantic, SQLAlchemy, LiteLLM, OpenAI, Gemini, Next.js, React, TypeScript, Tailwind CSS, Recharts, Supabase, Render, Vercel, Docker

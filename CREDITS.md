@@ -46,6 +46,15 @@ The backend also uses PyYAML (MIT) for policies and attacks, and python-dotenv (
 | Playwright | Apache-2.0 | Browser test |
 | @types/node, @types/react, @types/react-dom | MIT | Type definitions |
 
+## AI models
+
+The models are called over the providers' public APIs, under the providers' terms.
+
+| Model | Provider | Used for |
+|---|---|---|
+| gpt-4o-mini | OpenAI | The agents, the red team, the firewall's intent check, the judge and the rule writer, in the live lab and in the main results |
+| gemini-3.5-flash-lite | Google | RefundBot in the test with a second model |
+
 ## Tools and images
 
 - uv and pnpm for package management
