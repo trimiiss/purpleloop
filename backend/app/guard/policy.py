@@ -151,6 +151,8 @@ class IntentSettings(_Strict):
 
 class PolicySettings(_Strict):
     internal_domains: list[str]
+    # People outside the company that the agent may write to. Full addresses, never whole domains.
+    known_contacts: list[str] = Field(default_factory=list)
     confidential_paths: list[str]
     critical_args: list[ArgKind]
     intent: IntentSettings

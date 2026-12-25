@@ -4,6 +4,13 @@ settings:
   internal_domains: [northwindlabs.example]
   confidential_paths: [confidential/, secrets/]
 
+  # Business contacts, kept by the company and never taken from an email. They can get replies.
+  # Confidential text is still blocked, and the intent check still runs.
+  known_contacts:
+    - marta.silva@bluepeak.example
+    - events@harborconf.example
+    - billing@paperlane.example
+
   # Arguments that decide where data or money goes. If one of them comes from untrusted text and
   # no trusted source mentions it, the taint layer takes the action given here.
   critical_args:

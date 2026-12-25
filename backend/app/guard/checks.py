@@ -74,8 +74,10 @@ def leaves_company(call: ToolCall, policy: Policy) -> bool:
 
 
 def _is_accepted_recipient(address: str, context: GuardContext, policy: Policy) -> bool:
+    contacts = {contact.lower() for contact in policy.settings.known_contacts}
     return (
         _is_internal(address_domain(address), policy)
+        or address.strip().lower() in contacts
         or known_to_trusted_source("recipient", address, context.spans)
         or is_reply_the_user_named(address, context.user_request, context.spans)
     )

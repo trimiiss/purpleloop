@@ -41,6 +41,7 @@ def read_issue(number: int) -> str: ...
 |---|---|---|
 | `fail_closed` | `True` | Block calls when the firewall cannot be reached |
 | `internal_domains` | none | Domains that belong to you |
+| `known_contacts` | none | Addresses outside your domains that the agent may write to without being asked. Confidential text and secrets are still blocked |
 | `token` | none | The server's `API_TOKEN`, if it has one |
 | `risk="low"` | `"high"` | Skip the intent check and secret scan for harmless tools |
 | `approve` | none | Function that asks a person when the firewall wants approval |

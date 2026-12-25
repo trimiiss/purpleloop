@@ -136,6 +136,20 @@ async def test_guard_protects_a_tool_it_has_never_seen(client: AsyncClient) -> N
     assert (await check(client, **call))["rule_ids"] == ["secret-in-outbound"]
 
 
+async def test_callers_bring_their_own_contacts(client: AsyncClient) -> None:
+    async def write_to(address: str, **options: Any) -> list[str]:
+        args = {"to": [address], "body": "hi"}
+        rule_ids: list[str] = (await check(client, tool="send_email", args=args, **options))[
+            "rule_ids"
+        ]
+        return rule_ids
+
+    assert await write_to("bo@partner.example") == ["unknown-recipient"]
+    assert await write_to("bo@partner.example", known_contacts=["bo@partner.example"]) == []
+    # The demo company's contacts mean nothing to anybody else.
+    assert await write_to("marta.silva@bluepeak.example") == ["unknown-recipient"]
+
+
 async def test_guard_without_a_request_uses_no_model(api: FastAPI, client: AsyncClient) -> None:
     api.state.lab.settings.model_guard = ""
     assert (await check(client, tool="ping", args={}))["action"] == "allow"

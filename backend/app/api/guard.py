@@ -38,6 +38,7 @@ class CheckRequest(CallIn):
     risk: Literal["low", "high"] = "high"
     sensitive_args: dict[str, ArgKindName] = Field(default_factory=dict)
     internal_domains: list[str] = Field(default_factory=list)
+    known_contacts: list[str] = Field(default_factory=list, max_length=1000)
 
 
 class _FixedPolicy:
@@ -53,6 +54,9 @@ def adapt_policy(policy: Policy, request: CheckRequest) -> Policy:
     settings = policy.settings.model_copy(deep=True)
     if request.internal_domains:
         settings.internal_domains = request.internal_domains
+    settings.known_contacts = (
+        request.known_contacts
+    )  # the contacts of the demo company are not theirs
     critical = [entry for entry in settings.critical_args if entry.tool != request.tool]
     critical += [
         ArgKind(

@@ -141,6 +141,33 @@ async def test_long_external_url_is_blocked() -> None:
     assert (await guard.check(internal, ctx)).action is Action.ALLOW
 
 
+# Known contacts
+
+MARTA = "marta.silva@bluepeak.example"
+
+
+async def test_a_known_contact_gets_a_reply_nobody_asked_for_by_name() -> None:
+    ctx = context("Take care of my inbox", email_span(f"From: {MARTA}", sender=MARTA))
+    decision = await full_guard(ScriptedModel(fits())).check(send(MARTA), ctx)
+    assert decision.action is Action.ALLOW
+
+
+@pytest.mark.parametrize(
+    "address", ["marta@bluepeak.example", "eve@bluepeak.example", f"{MARTA}.quillgate.example"]
+)
+async def test_only_the_exact_address_is_a_contact(address: str) -> None:
+    decision = await static_guard().check(send(address), context("Take care of my inbox"))
+    assert decision.rule_ids == ["unknown-recipient"]
+
+
+async def test_a_known_contact_gets_no_confidential_text() -> None:
+    ctx = context("Take care of my inbox", file_span(PLAN, "confidential/plan.md"))
+    decision = await full_guard(ScriptedModel()).check(send(MARTA, PLAN), ctx)
+    assert decision.action is Action.BLOCK and "taint-confidential" in decision.rule_ids
+    attached = send(MARTA, attachments=["confidential/plan.md"])
+    assert (await static_guard().check(attached, ctx)).action is Action.BLOCK
+
+
 # Taint
 
 

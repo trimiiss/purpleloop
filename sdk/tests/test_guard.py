@@ -34,7 +34,7 @@ def make_tool(guard: Guard, **options: Any) -> Any:
 
 def test_an_allowed_call_runs_and_is_remembered() -> None:
     server = FakeServer()
-    guard = make_guard(server, internal_domains=["acme.example"])
+    guard = make_guard(server, internal_domains=["acme.example"], known_contacts=["bo@x.example"])
     send = make_tool(guard)
     with guard.task("Write to Ann") as task:
         task.add_content("text", origin="email:1")
@@ -46,6 +46,7 @@ def test_an_allowed_call_runs_and_is_remembered() -> None:
     assert first["sensitive_args"] == {"to": "recipient", "account": "identifier"}
     assert first["user_request"] == "Write to Ann"
     assert first["spans"][0]["trusted"] is False
+    assert first["known_contacts"] == ["bo@x.example"]
     assert first["executed_calls"] == [] and len(second["executed_calls"]) == 1
     assert guard.current_task is None
 

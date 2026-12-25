@@ -67,6 +67,7 @@ flowchart TD
 - The cheapest layer runs first, and a block ends the check. A "needs a person" result continues, because a later layer may still block.
 - **The intent model is isolated.** It sees the user's request, the call, and lines from company records that mention the call's recipient, amount or order. Without those records it could not know which order belongs to ticket T-501, and it stopped normal refunds in the first trial runs. Free text that was copied from untrusted content is replaced by a note, so an attacker cannot write to it.
 - Everyday requests need exceptions. "Reply to Marta" is allowed when that person wrote to the user and the request names them. "Open the schedule Harbor Conf sent" is allowed when the named sender linked exactly that page on their own domain.
+- The policy lists business contacts by full address. They can get a reply without being named in the request. The list is kept by the company, so an email cannot add to it. Confidential text to a contact is still blocked, and the intent check still runs.
 - With nobody there to approve, "needs a person" means no.
 
 ## Learning loop

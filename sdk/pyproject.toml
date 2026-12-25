@@ -1,7 +1,7 @@
 [project]
 name = "inoculate-guard"
 version = "0.1.0"
-description = "Checks an AI agent's tool calls with a Inoculate firewall before they run"
+description = "Checks an AI agent's tool calls with an Inoculate firewall before they run"
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.11"

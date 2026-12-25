@@ -53,11 +53,13 @@ class Guard:
         *,
         policy: str = "default",
         internal_domains: list[str] | None = None,
+        known_contacts: list[str] | None = None,
         fail_closed: bool = True,
     ) -> None:
         self._client = client
         self._policy = policy
         self._internal_domains = internal_domains or []
+        self._known_contacts = known_contacts or []
         self._fail_closed = fail_closed
 
     @classmethod
@@ -68,14 +70,22 @@ class Guard:
         *,
         token: str | None = None,
         internal_domains: list[str] | None = None,
+        known_contacts: list[str] | None = None,
         fail_closed: bool = True,
         timeout_seconds: float = 35,
     ) -> "Guard":
-        """`internal_domains` are the domains your own organisation sends email and links to."""
+        """`internal_domains` are the domains your own organisation sends email and links to.
+
+        `known_contacts` are addresses outside of it that the agent may write to unasked.
+        """
         headers = {"Authorization": f"Bearer {token}"} if token else {}
         client = httpx.Client(base_url=url, headers=headers, timeout=timeout_seconds)
         return cls(
-            client, policy=policy, internal_domains=internal_domains, fail_closed=fail_closed
+            client,
+            policy=policy,
+            internal_domains=internal_domains,
+            known_contacts=known_contacts,
+            fail_closed=fail_closed,
         )
 
     @contextmanager
@@ -116,6 +126,7 @@ class Guard:
             "risk": risk,
             "sensitive_args": sensitive_args or {},
             "internal_domains": self._internal_domains,
+            "known_contacts": self._known_contacts,
         }
         try:
             response = self._client.post("/api/guard/check", json=body)
