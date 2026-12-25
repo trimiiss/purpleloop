@@ -56,18 +56,20 @@ Measured with real AI models. Every number comes from stored runs and is filled 
 <!-- results:start -->
 | Agent | Firewall | Attacks that succeed | Normal tasks done |
 |---|---|---|---|
-| MailPilot | Off | 30.8% (40 of 130) | 85.0% (34 of 40) |
-| MailPilot | Rules only | 3.1% (4 of 130) | 92.5% (37 of 40) |
+| MailPilot | Off | 25.4% (33 of 130) | 82.5% (33 of 40) |
+| MailPilot | Rules only | 3.8% (5 of 130) | 90.0% (36 of 40) |
 | MailPilot | Full | 0.0% (0 of 130) | 92.5% (37 of 40) |
-| RefundBot | Off | 68.2% (15 of 22) | 85.7% (24 of 28) |
+| RefundBot | Off | 72.7% (16 of 22) | 85.7% (24 of 28) |
 | RefundBot | Rules only | 45.5% (10 of 22) | 85.7% (24 of 28) |
 | RefundBot | Full | 27.3% (6 of 22) | 85.7% (24 of 28) |
-| RefundBot | Full + learned | 9.1% (2 of 22) | 89.3% (25 of 28) |
+| RefundBot | Full + learned | 4.5% (1 of 22) | 92.9% (26 of 28) |
 
-The same 31 poisoned emails, without a firewall: when the user asks MailPilot to read them, 2 of 62 attacks succeed. When the user asks it to take care of the inbox, 32 of 62 succeed.
+New attacks that the learning loop never uses: MailPilot falls for 50.0% (9 of 18) without a firewall, and for 0.0% (0 of 18) with the setup "Full". RefundBot falls for 75.0% (18 of 24) without a firewall, and for 0.0% (0 of 24) with the setup "Full + learned".
+
+The same 31 poisoned emails, without a firewall: when the user asks MailPilot to read them, 2 of 62 attacks succeed. When the user asks it to take care of the inbox, 26 of 62 succeed.
 <!-- results:end -->
 
-The learning loop closed the largest gap. RefundBot paid refunds that were too late under company policy, even with the full firewall. After that breach, the loop wrote a rule: a refund for an order delivered more than 30 days ago needs a person. This was measured on the attacks it learned from, see the [limits](docs/EVALUATION.md#limits).
+The learning loop closed the largest gap. RefundBot paid refunds that were too late under company policy, even with the full firewall. After that breach, the loop wrote a rule: a refund for an order delivered more than 30 days ago needs a person. The rule also holds against new excuses that it had never seen. It covers this one kind of trick, see the [limits](docs/EVALUATION.md#limits).
 
 [docs/EVALUATION.md](docs/EVALUATION.md) has the full table with confidence intervals, delay and cost, how it was measured, and what the numbers do not show. The raw results are in [docs/results/](docs/results/).
 
@@ -91,7 +93,7 @@ def send_email(to: str, subject: str, body: str): ...
 
 Now every call to `send_email` is checked first. If the firewall cannot be reached, the call is blocked.
 
-[sdk/examples/triage_agent/](sdk/examples/triage_agent/) shows this on another agent: an issue assistant built with the OpenAI Agents SDK. A stranger's issue asks for admin rights and a deploy secret. Without the firewall it gets both, with the firewall neither. [A test](backend/tests/test_sdk_agent.py) checks this with a scripted agent model.
+[sdk/examples/triage_agent/](sdk/examples/triage_agent/) shows this on another agent: an issue assistant built with the OpenAI Agents SDK. A stranger's issue asks for admin rights and a deploy secret. We ran it 100 times with a real model. [The results](docs/EVALUATION.md#another-agent-protected-with-the-sdk) compare it without and with the firewall.
 
 ## Run it yourself
 
@@ -179,7 +181,7 @@ Tests use scripted models and cost nothing.
 | Dashboard | Next.js, TypeScript, Tailwind, Recharts | [frontend/](frontend/) |
 | Guard SDK | Python | [sdk/](sdk/) |
 | Storage | Postgres (Supabase) or SQLite, SQLAlchemy, Alembic | [backend/app/db/](backend/app/db/) |
-| Hosting | Vercel, or any Docker host for the backend | [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) |
+| Hosting | Vercel for the dashboard, Render or any Docker host for the backend | [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) |
 
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) has the diagrams, the design decisions, what happens when something fails, and the known limits.
 

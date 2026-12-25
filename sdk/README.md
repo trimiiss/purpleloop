@@ -66,3 +66,5 @@ uv run --with ../sdk python ../sdk/examples/triage_agent/protected_agent.py --sc
 ```
 
 `--scripted` replaces the agent's model with a fixed list of calls. It shows what the firewall does with those calls, and not how often a real model falls for the attack.
+
+`measure.py` counts that. It runs the agent many times with a real model, without and with the firewall. The results are in [docs/EVALUATION.md](../docs/EVALUATION.md#another-agent-protected-with-the-sdk).

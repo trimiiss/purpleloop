@@ -1,6 +1,6 @@
 # Video script (2:57)
 
-The dashboard scenes show recorded runs with a real model (gpt-4o-mini), the same ones that **Watch the guided demo** plays on the website. The numbers come from `docs/results/`.
+The dashboard scenes show recorded runs with a real model (gpt-4o-mini), the same ones that **Watch the guided demo** plays on the website. The numbers come from the first measurement, in `docs/results/2026-12-22/`. The README and the website show the second one, from 25 December, which is close to it.
 
 | Time | Screen | Narration |
 |---|---|---|

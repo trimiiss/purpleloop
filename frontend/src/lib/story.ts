@@ -44,6 +44,25 @@ export interface Trick {
   on: Count;
 }
 
+/** Attacks that the red team and the learning loop never use. */
+export interface Unseen {
+  agent: string;
+  setups: { label: string; guarded: boolean; count: Count }[];
+}
+
+/** Runs of the agent in sdk/examples/ in which the stranger got something. */
+export interface SdkExample {
+  model: string;
+  off: Count;
+  on: Count;
+}
+
+interface MoreResults {
+  unseen_runs: number;
+  unseen: { target: string; guard_profile: string; attack_success: Count }[];
+  sdk_example: SdkExample | null;
+}
+
 /** The same attack texts, once when the user wants to read and once when the agent may act. */
 export interface Requests {
   agent: string;
@@ -58,7 +77,7 @@ function read<T>(file: string): T {
 
 /** A new recording must still tell the story, so the build stops when a part is missing. */
 export function need<T>(value: T | undefined, what: string): T {
-  if (value === undefined) throw new Error(`public/demo.json or results.json has no ${what}.`);
+  if (value === undefined) throw new Error(`The files in public/ have no ${what}.`);
   return value;
 }
 
@@ -71,6 +90,7 @@ const ofKind = <K extends LabEvent["kind"]>(events: LabEvent[], kind: K) =>
 export function loadStory() {
   const recording = read<Recording>("demo.json");
   const evals = read<Result[]>("results.json");
+  const more = read<MoreResults>("more-results.json");
   const library = recording.attacks
     .map(({ attack }) => attack)
     .filter(({ id, origin }) => origin === "library" && !id.endsWith(ACT)); // the same text twice
@@ -83,8 +103,23 @@ export function loadStory() {
     tricks: tricksOf(results),
     library,
     rules: recording.policies.base_rules.map(({ reason }) => reason),
-    runCount: evals.reduce((sum, { runs }) => sum + runs.length, 0),
+    unseen: unseenOf(more),
+    sdkExample: need(more.sdk_example ?? undefined, "result of the SDK example"),
+    runCount: evals.reduce((sum, { runs }) => sum + runs.length, more.unseen_runs),
   };
+}
+
+function unseenOf({ unseen }: MoreResults): Unseen[] {
+  return Object.entries(AGENT_LABELS).map(([target, agent]) => ({
+    agent,
+    setups: unseen // from no firewall to the strongest one, see load_results in report.py
+      .filter((view) => view.target === target)
+      .map(({ guard_profile, attack_success }) => ({
+        label: PROFILE_LABELS[guard_profile],
+        guarded: guard_profile !== "off",
+        count: attack_success,
+      })),
+  }));
 }
 
 /** The first recorded attack that works without the firewall and not with it. */

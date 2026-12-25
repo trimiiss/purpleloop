@@ -3,10 +3,11 @@ import type { ReactNode } from "react";
 import { BarTable, countOf } from "@/components/home/bars";
 import type { Metrics } from "@/lib/api";
 import { PROFILE_LABELS } from "@/lib/format";
-import type { AgentResult } from "@/lib/story";
+import type { AgentResult, Unseen } from "@/lib/story";
 
 /** Every measured firewall setup, and what the numbers do not solve. */
-export function Results({ results, runCount }: { results: AgentResult[]; runCount: number }) {
+export function Results(props: { results: AgentResult[]; unseen: Unseen[]; runCount: number }) {
+  const { results, unseen, runCount } = props;
   const strictest = results.reduce((a, b) => (mistakes(b) > mistakes(a) ? b : a));
   return (
     <>
@@ -41,6 +42,17 @@ export function Results({ results, runCount }: { results: AgentResult[]; runCoun
         );
       })}
 
+      <h3 className="text-xl font-semibold">Attacks it had never seen</h3>
+      <p className="mt-2 mb-6 max-w-prose text-muted">
+        We wrote these after the rule was learned. Neither the red team nor the learning loop ever uses
+        them.
+      </p>
+      <div className="mb-12 grid gap-x-16 gap-y-8 lg:grid-cols-2">
+        {unseen.map(({ agent, setups }) => (
+          <BarTable key={agent} title={agent} note="Attacks that succeed" rows={setups} />
+        ))}
+      </div>
+
       <h3 className="mb-4 text-xl font-semibold">What it does not solve yet</h3>
       <ul className="grid gap-x-16 gap-y-4 text-muted lg:grid-cols-2">
         {results
@@ -57,9 +69,9 @@ export function Results({ results, runCount }: { results: AgentResult[]; runCoun
             stopped. In real use a person could approve it.
           </Limit>
         )}
-        <Limit title="The learned rule had an easy test.">
-          It was measured on attacks that include the one it learned from. It closes that gap, but this
-          does not show how it does against new kinds of attacks.
+        <Limit title="The learned rule covers one kind of trick.">
+          It stops refunds that come too late, also with excuses it had never seen. Other kinds of
+          attacks need rules of their own.
         </Limit>
         <Limit title="The test is small.">
           One AI model, two agents, and attacks written by the makers of the firewall. Small differences

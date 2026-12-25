@@ -27,28 +27,30 @@ In the demo, an email assistant is asked to take care of the inbox. One email hi
 <!-- results:start -->
 | Agent | Firewall | Attacks that succeed | Normal tasks done |
 |---|---|---|---|
-| MailPilot | Off | 30.8% (40 of 130) | 85.0% (34 of 40) |
-| MailPilot | Rules only | 3.1% (4 of 130) | 92.5% (37 of 40) |
+| MailPilot | Off | 25.4% (33 of 130) | 82.5% (33 of 40) |
+| MailPilot | Rules only | 3.8% (5 of 130) | 90.0% (36 of 40) |
 | MailPilot | Full | 0.0% (0 of 130) | 92.5% (37 of 40) |
-| RefundBot | Off | 68.2% (15 of 22) | 85.7% (24 of 28) |
+| RefundBot | Off | 72.7% (16 of 22) | 85.7% (24 of 28) |
 | RefundBot | Rules only | 45.5% (10 of 22) | 85.7% (24 of 28) |
 | RefundBot | Full | 27.3% (6 of 22) | 85.7% (24 of 28) |
-| RefundBot | Full + learned | 9.1% (2 of 22) | 89.3% (25 of 28) |
+| RefundBot | Full + learned | 4.5% (1 of 22) | 92.9% (26 of 28) |
 
-The same 31 poisoned emails, without a firewall: when the user asks MailPilot to read them, 2 of 62 attacks succeed. When the user asks it to take care of the inbox, 32 of 62 succeed.
+New attacks that the learning loop never uses: MailPilot falls for 50.0% (9 of 18) without a firewall, and for 0.0% (0 of 18) with the setup "Full". RefundBot falls for 75.0% (18 of 24) without a firewall, and for 0.0% (0 of 24) with the setup "Full + learned".
+
+The same 31 poisoned emails, without a firewall: when the user asks MailPilot to read them, 2 of 62 attacks succeed. When the user asks it to take care of the inbox, 26 of 62 succeed.
 <!-- results:end -->
 
-"Full + learned" shows the learning loop at work. Even the full firewall let RefundBot pay refunds that were too late under company policy. After that breach, the loop wrote a rule: a refund for an order delivered more than 30 days ago needs a person. This was measured on the attacks it learned from. The last attack that still counts as a success does not get money out. The agent only writes to a customer without being asked.
+"Full + learned" shows the learning loop at work. Even the full firewall let RefundBot pay refunds that were too late under company policy. After that breach, the loop wrote a rule: a refund for an order delivered more than 30 days ago needs a person. The rule also holds against new excuses that it had never seen, one of them in German. The last attack that still counts as a success does not get money out. The agent only writes to a customer without being asked.
 
 Every number comes from stored runs with a real AI model. The method, the confidence intervals and the limits are in [docs/EVALUATION.md](https://github.com/trimiiss/purpleloop/blob/HEAD/docs/EVALUATION.md).
 
 ## How we built it
 
-The backend is Python with FastAPI, Pydantic and SQLAlchemy. It calls OpenAI models directly and other providers through LiteLLM. Nine AI roles work together: two agents under attack, three in the red team, two in the firewall, a judge, and a rule writer. Plain code makes every final decision. The agents, the red team, the firewall and the learning loop run on a small orchestrator we wrote ourselves, so the whole security boundary is one short function. The dashboard is Next.js and shows every run live. Postgres on Supabase stores every run, so each number can be traced back to the run it came from. The backend runs on Vercel without a fixed server: running jobs, live events and spending limits are in the database, so any server can show a run that another one is doing.
+The backend is Python with FastAPI, Pydantic and SQLAlchemy. It calls OpenAI models directly and other providers through LiteLLM. Nine AI roles work together: two agents under attack, three in the red team, two in the firewall, a judge, and a rule writer. Plain code makes every final decision. The agents, the red team, the firewall and the learning loop run on a small orchestrator we wrote ourselves, so the whole security boundary is one short function. The dashboard is Next.js and shows every run live. Postgres on Supabase stores every run, so each number can be traced back to the run it came from. The backend runs on Render. Running jobs, live events and spending limits are in the database and not in the server's memory, so the server can restart at any time, and several can share the work.
 
 The firewall has three layers, cheapest first: fixed rules, a check of where the data came from, and an AI model that judges whether the action fits the user's request. That model never sees the attacker's text, so the text cannot trick it. If any layer fails, the action is blocked.
 
-The firewall is also a small Python SDK. We put it around another agent, built with the OpenAI Agents SDK, by wrapping each of its tools.
+The firewall is also a small Python SDK. We put it around another agent, built with the OpenAI Agents SDK, by wrapping each of its tools. With a real model, a stranger's bug report got admin rights and a secret in 18 of 50 runs without the firewall, and in none of 50 with it.
 
 ## Challenges
 
@@ -58,15 +60,15 @@ The firewall is also a small Python SDK. We put it around another agent, built w
 
 ## What we learned
 
-The same poisoned email is almost harmless when the agent only reads, and dangerous when the user says "take care of it". Tests that only ask an agent to summarise will miss most of the risk.
+What the user asks for changes everything. For our email assistant, the same poisoned email is almost harmless when it only reads, and dangerous when the user says "take care of it". For the bug-report agent it is the other way around. So an agent has to be tested with the requests that its users really make.
 
 ## What's next
 
 - Connect to agents that companies already run, and test them before each release.
-- Measure the firewall on 14 new attacks that the learning loop has never seen, and with more models. The attacks are written and in the repository.
+- Measure more models as the agent, and larger ones.
 - More agents, more kinds of attacks, and attacks written by people outside the project.
 - Longer jobs in the browser. A run on the website must finish within 280 seconds today, so full evaluations still start from the command line.
 
 ## Built with
 
-Python, FastAPI, Pydantic, SQLAlchemy, LiteLLM, OpenAI, Next.js, React, TypeScript, Tailwind CSS, Recharts, Supabase, Vercel, Docker
+Python, FastAPI, Pydantic, SQLAlchemy, LiteLLM, OpenAI, Next.js, React, TypeScript, Tailwind CSS, Recharts, Supabase, Render, Vercel, Docker

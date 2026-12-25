@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { AttackScene } from "@/components/home/attack-scene";
-import { BarTable, shareOf } from "@/components/home/bars";
+import { BarTable, countOf, shareOf } from "@/components/home/bars";
 import { LoopDiagram } from "@/components/home/loop-diagram";
 import { Results } from "@/components/home/results";
 import { StartButtons } from "@/components/home/start-buttons";
@@ -22,7 +22,8 @@ const SECTIONS = {
 };
 
 export default function StartPage() {
-  const { scene, lesson, results, requests, tricks, library, rules, runCount } = loadStory();
+  const { scene, lesson, results, unseen, sdkExample, requests, tricks, library, rules, runCount } =
+    loadStory();
   return (
     <>
       <main className="mx-auto max-w-7xl px-4">
@@ -61,7 +62,7 @@ export default function StartPage() {
           </ul>
         </nav>
 
-        <Section title="The danger starts when the agent may act" id="why">
+        <Section title="The same email can be harmless or dangerous" id="why">
           <Danger requests={requests} />
         </Section>
 
@@ -128,7 +129,7 @@ export default function StartPage() {
         </Section>
 
         <Section title="Does it work?" id="results">
-          <Results results={results} runCount={runCount} />
+          <Results results={results} unseen={unseen} runCount={runCount} />
         </Section>
 
         <Section title="Nine AI roles, and code that decides" id="roles">
@@ -163,9 +164,10 @@ export default function StartPage() {
                 happen.
               </p>
               <p>
-                We put it on another agent, built with the OpenAI Agents SDK. It sorts bug reports. In
-                a scripted test, a stranger&apos;s report asks for admin rights and a secret. Without
-                the firewall it gets both. With the firewall it gets neither.
+                We put it on another agent, built with the OpenAI Agents SDK. It sorts bug reports, and
+                a stranger&apos;s report asks for admin rights and a secret. With {sdkExample.model} as
+                the agent, the stranger gets at least one of them in {countOf(sdkExample.off)} runs
+                without the firewall, and in {countOf(sdkExample.on)} with it.
               </p>
               <p className="flex flex-wrap gap-x-6 gap-y-2">
                 <TextLink href={`${FILES}/sdk/README.md`}>Read the guide</TextLink>
@@ -277,7 +279,7 @@ const STACK = {
   Server: "Python, FastAPI, Pydantic, SQLAlchemy",
   Website: "Next.js, React, TypeScript, Tailwind CSS",
   Data: "PostgreSQL on Supabase, or SQLite on your own computer",
-  Hosting: "Vercel for the website and the server",
+  Hosting: "Vercel for the website, Render for the server",
   Tests: "Every change is tested on GitHub with scripted AI models, which costs nothing",
 };
 
@@ -318,8 +320,8 @@ function Danger({ requests: { agent, texts, read, act } }: { requests: Requests 
           attacker got their way in {shareOf(act)} of the runs.
         </p>
         <p>
-          A test that only asks an agent to summarise its email will miss this. And companies buy
-          agents so that they act.
+          A test that only asks {agent} to summarise its email will miss this. So test an agent with
+          the requests that its users really make.
         </p>
       </div>
       <BarTable
