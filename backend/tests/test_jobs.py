@@ -68,9 +68,15 @@ async def test_only_one_job_runs_on_all_servers(new_server: Any) -> None:
 
 
 async def test_two_requests_at_the_same_moment(new_server: Any) -> None:
-    (_, one), (_, two) = await new_server(), await new_server()
-    answers = await asyncio.gather(*(c.post("/api/attack", json=ATTACK) for c in (one, two)))
-    assert sorted(answer.status_code for answer in answers) == [202, 409]
+    (one, _), (two, _) = await new_server(), await new_server()
+    done = asyncio.Event()  # the first job must still be running when the second one arrives
+    answers = await asyncio.gather(
+        *(app.state.jobs.start("attack", done.wait) for app in (one, two)), return_exceptions=True
+    )
+    done.set()
+    assert sum(isinstance(answer, JobBusyError) for answer in answers) == 1
+    (job,) = [answer for answer in answers if not isinstance(answer, BaseException)]
+    await job.task
 
 
 async def test_a_job_can_be_followed_from_every_server(new_server: Any) -> None:
